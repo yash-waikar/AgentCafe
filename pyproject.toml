@@ -1,0 +1,27 @@
+[project]
+name = "agent-inspection-shop"
+version = "0.0.0"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[tool.uv.workspace]
+members = ["apps/api", "packages/inspector"]
+
+[tool.uv.sources]
+inspector = { workspace = true }
+
+[dependency-groups]
+dev = ["pytest==9.2.0", "ruff==0.17.5", "mypy==2.4.1", "httpx==0.28.1", "pre-commit"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008"]  # FastAPI Depends() in defaults is idiomatic
