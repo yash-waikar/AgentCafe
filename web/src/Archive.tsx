@@ -1,6 +1,7 @@
 import { CheckIcon, ChevronDownIcon, InboxIcon, ShieldCheckIcon, XIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { redactionSummary, timeAgo } from "@/components/common";
+import { IconTile, notify, redactionSummary, timeAgo } from "@/components/common";
+import { ShineBorder } from "@/components/ui/shine-border";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -91,12 +92,17 @@ export function ReviewQueue({ onCountChange }: { onCountChange: (n: number) => v
 
   return (
     <div className="grid gap-6">
-      <div>
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">Review queue</h1>
-        <p className="max-w-3xl text-sm text-muted-foreground">
-          Drafts your agents proposed with the <code>contribute</code> tool. They are already redacted. Nothing here is
-          searchable until you approve it; fix anything that is wrong or too specific to your work first.
-        </p>
+      <div className="flex items-center gap-3">
+        <IconTile className="bg-brand">
+          <InboxIcon />
+        </IconTile>
+        <div>
+          <h1 className="font-heading text-2xl font-semibold tracking-tight">Review queue</h1>
+          <p className="max-w-3xl text-sm text-muted-foreground">
+            Drafts your agents proposed with the <code>contribute</code> tool. They are already redacted. Nothing here
+            is searchable until you approve it; fix anything that is wrong or too specific to your work first.
+          </p>
+        </div>
       </div>
       {error && <FieldError>{error}</FieldError>}
       {items === null ? (
@@ -132,8 +138,10 @@ function ReviewItem({ c, onDone, onError }: { c: Contribution; onDone: () => voi
         const edits: Record<string, string> = {};
         for (const { key } of FIELDS) if (fields[key] !== initial[key]) edits[key] = fields[key] ?? "";
         await api.approve(c.id, emptyToUndefined(edits));
+        notify.success("Published to the Cafe", fields.title);
       } else {
         await api.reject(c.id);
+        notify.info("Draft rejected", "It will never be searchable.");
       }
       onDone();
     } catch (err) {
@@ -143,7 +151,8 @@ function ReviewItem({ c, onDone, onError }: { c: Contribution; onDone: () => voi
   };
 
   return (
-    <Card>
+    <Card className="relative">
+      <ShineBorder borderWidth={1.5} duration={12} shineColor={["var(--brand-1)", "var(--brand-2)", "var(--brand-3)"]} />
       <CardHeader>
         <CardTitle className="text-base">{c.title}</CardTitle>
         <CardDescription className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -178,7 +187,7 @@ function ReviewItem({ c, onDone, onError }: { c: Contribution; onDone: () => voi
         )}
       </CardContent>
       <CardFooter className="gap-2">
-        <Button onClick={() => act("approve")} disabled={busy !== null}>
+        <Button onClick={() => act("approve")} disabled={busy !== null} className="bg-brand text-white hover:opacity-90">
           {busy === "approve" ? <Spinner data-icon="inline-start" /> : <CheckIcon data-icon="inline-start" />}
           Approve and publish
         </Button>
@@ -214,6 +223,7 @@ export function NewEntryForm({ rooms, onCreated, onCancel }: { rooms: Room[]; on
             setBusy(true);
             try {
               await api.createEntry(room, emptyToUndefined(fields));
+              notify.success("Published to the Cafe", fields.title);
               onCreated();
             } catch (err) {
               setError(err instanceof ApiError ? err.message : "Could not save.");

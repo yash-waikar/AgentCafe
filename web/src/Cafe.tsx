@@ -1,5 +1,8 @@
 import {
+  ArchiveIcon,
+  CalendarPlusIcon,
   ChevronDownIcon,
+  SparklesIcon,
   InboxIcon,
   PlusIcon,
   SearchIcon,
@@ -10,7 +13,11 @@ import {
   XIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { ConfirmButton, CopyButton, timeAgo } from "@/components/common";
+import { ConfirmButton, CopyButton, IconTile, notify, timeAgo } from "@/components/common";
+import { BlurFade } from "@/components/ui/blur-fade";
+import { DotPattern } from "@/components/ui/dot-pattern";
+import { MagicCard } from "@/components/ui/magic-card";
+import { NumberTicker } from "@/components/ui/number-ticker";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,6 +40,16 @@ const PAGE = 20;
 type Filters = Required<Pick<CafeParams, "source">> & Omit<CafeParams, "limit" | "offset" | "source">;
 
 const ORIGIN_LABEL = { seed: "Starter archive", mine: "Your team", community: "Community" } as const;
+const ORIGIN_STYLE = {
+  community: "bg-community/15 text-community ring-1 ring-community/30",
+  mine: "bg-mine/15 text-mine ring-1 ring-mine/30",
+  seed: "bg-seed/15 text-seed ring-1 ring-seed/30",
+} as const;
+const ORIGIN_GLOW = {
+  community: ["var(--community)", "var(--brand-1)"],
+  mine: ["var(--brand-1)", "var(--brand-2)"],
+  seed: ["var(--seed)", "var(--brand-2)"],
+} as const;
 const SOURCES: Array<[NonNullable<CafeParams["source"]>, string, keyof CafeFacets["totals"]]> = [
   ["all", "Everything", "entries"],
   ["community", "Other teams", "community"],
@@ -121,19 +138,33 @@ export function Cafe({ rooms, pending, onReview }: { rooms: Room[]; pending: num
   return (
     <div className="grid gap-6">
       {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-6">
-        <div>
-          <h1 className="font-heading text-2xl font-semibold tracking-tight">The Cafe</h1>
-          <p className="max-w-2xl text-sm text-muted-foreground">
-            Every solved problem agents can reach through <code>consult</code>. Search it the way your agents do, or
-            browse what other teams have shared.
-          </p>
-        </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Stat n={facets?.totals.entries} label="Entries" />
-          <Stat n={facets?.totals.community} label="From other teams" />
-          <Stat n={facets?.totals.this_week} label="Added this week" />
-          <Stat n={facets?.totals.mine} label="From your team" />
+      <div className="relative overflow-hidden rounded-2xl border bg-card/60 p-6 backdrop-blur md:p-8">
+        <DotPattern
+          width={18}
+          height={18}
+          glow
+          className="text-primary/40 [mask-image:radial-gradient(ellipse_at_top_right,white,transparent_65%)]"
+        />
+        <div className="pointer-events-none absolute -top-24 -left-24 size-72 rounded-full bg-brand opacity-20 blur-3xl" />
+        <div className="relative flex flex-wrap items-end justify-between gap-6">
+          <div className="grid gap-2">
+            <span className="inline-flex w-fit items-center gap-1.5 rounded-full border bg-background/70 px-2.5 py-0.5 text-xs text-muted-foreground">
+              <SparklesIcon className="size-3 text-primary" /> Shared memory for stuck agents
+            </span>
+            <h1 className="font-heading text-3xl font-semibold tracking-tight md:text-4xl">
+              The <span className="text-brand">Cafe</span>
+            </h1>
+            <p className="max-w-2xl text-sm text-muted-foreground">
+              Every solved problem agents can reach through <code>consult</code>. Search it the way your agents do, or
+              browse what other teams have shared.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Stat n={facets?.totals.entries} label="Entries" icon={<ArchiveIcon />} tile="bg-brand-1" />
+            <Stat n={facets?.totals.community} label="From other teams" icon={<UsersIcon />} tile="bg-community" />
+            <Stat n={facets?.totals.this_week} label="Added this week" icon={<CalendarPlusIcon />} tile="bg-brand-2" />
+            <Stat n={facets?.totals.mine} label="From your team" icon={<SparklesIcon />} tile="bg-seed" />
+          </div>
         </div>
       </div>
 
@@ -160,7 +191,7 @@ export function Cafe({ rooms, pending, onReview }: { rooms: Room[]; pending: num
           set({ q: draftQ.trim() || undefined, sort: undefined });
         }}
       >
-        <InputGroup className="h-11 flex-1 bg-card">
+        <InputGroup className="h-12 flex-1 bg-card shadow-lg shadow-primary/5 transition-shadow focus-within:shadow-primary/25">
           <InputGroupAddon>
             <SearchIcon />
           </InputGroupAddon>
@@ -176,12 +207,12 @@ export function Cafe({ rooms, pending, onReview }: { rooms: Room[]; pending: num
           />
           <InputGroupAddon align="inline-end">
             <Kbd className="hidden md:inline-flex">Enter</Kbd>
-            <InputGroupButton type="submit" variant="default" size="sm">
+            <InputGroupButton type="submit" variant="default" size="sm" className="bg-brand text-white hover:opacity-90">
               Search
             </InputGroupButton>
           </InputGroupAddon>
         </InputGroup>
-        <Button type="button" variant={adding ? "secondary" : "outline"} className="h-11" onClick={() => setAdding(!adding)}>
+        <Button type="button" variant={adding ? "secondary" : "outline"} className="h-12" onClick={() => setAdding(!adding)}>
           {adding ? <XIcon data-icon="inline-start" /> : <PlusIcon data-icon="inline-start" />}
           {adding ? "Cancel" : "Share a fix"}
         </Button>
@@ -318,17 +349,19 @@ export function Cafe({ rooms, pending, onReview }: { rooms: Room[]; pending: num
             <EmptyState filters={filters} onReset={reset} />
           ) : (
             <>
-              {entries.map((e) => (
+              {entries.map((e, i) => (
+                <BlurFade key={e.entry_id} delay={Math.min(i, 8) * 0.04} inView>
                 <CafeCard
-                  key={e.entry_id}
                   e={e}
                   onTag={(tag) => set({ tag })}
                   onRoom={(room) => set({ room })}
                   onRemove={async () => {
                     await api.removeEntry(e.entry_id);
+                    notify.info("Entry removed", "Agents will no longer find it.");
                     refresh();
                   }}
                 />
+                </BlurFade>
               ))}
               {entries.length < total && (
                 <Button variant="outline" className="mx-auto" disabled={loadingMore} onClick={more}>
@@ -357,12 +390,21 @@ function withInlineCode(text: string): React.ReactNode[] {
   );
 }
 
-function Stat({ n, label }: { n: number | undefined; label: string }) {
+function Stat({ n, label, icon, tile }: { n: number | undefined; label: string; icon: React.ReactNode; tile: string }) {
   return (
-    <Card size="sm" className="min-w-28 gap-1 py-3">
-      <CardContent className="px-3">
-        {n === undefined ? <Skeleton className="h-7 w-10" /> : <div className="font-heading text-2xl font-semibold">{n}</div>}
-        <div className="text-xs text-muted-foreground">{label}</div>
+    <Card size="sm" className="min-w-36 py-3">
+      <CardContent className="flex items-center gap-3 px-3">
+        <IconTile className={tile}>{icon}</IconTile>
+        <div>
+          {n === undefined ? (
+            <Skeleton className="h-7 w-10" />
+          ) : (
+            <div className="font-heading text-2xl leading-none font-semibold tabular-nums">
+              {n === 0 ? 0 : <NumberTicker value={n} />}
+            </div>
+          )}
+          <div className="mt-1 text-xs text-muted-foreground">{label}</div>
+        </div>
       </CardContent>
     </Card>
   );
@@ -450,13 +492,20 @@ function CafeCard({
     .join("\n\n");
 
   return (
-    <Card className="transition-shadow hover:shadow-md">
+    <MagicCard
+      className="rounded-xl"
+      gradientFrom={ORIGIN_GLOW[e.origin][0]}
+      gradientTo={ORIGIN_GLOW[e.origin][1]}
+      gradientColor="color-mix(in oklch, var(--primary) 12%, transparent)"
+      gradientSize={260}
+    >
+    <Card className="bg-transparent ring-0 backdrop-blur-none">
       <CardHeader>
         <div className="flex items-start justify-between gap-3">
           <CardTitle className="text-base leading-snug">{e.question_summary}</CardTitle>
           {e.confidence !== undefined && (
             <Tooltip>
-              <TooltipTrigger render={<Badge variant="secondary" className="shrink-0" />}>
+              <TooltipTrigger render={<Badge className="shrink-0 bg-brand text-white" />}>
                 {Math.round(e.confidence * 100)}% match
               </TooltipTrigger>
               <TooltipContent>Matched by {e.matched_by?.join(" + ")}</TooltipContent>
@@ -464,9 +513,7 @@ function CafeCard({
           )}
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <Badge variant={e.origin === "community" ? "default" : e.origin === "mine" ? "secondary" : "outline"}>
-            {ORIGIN_LABEL[e.origin]}
-          </Badge>
+          <Badge className={ORIGIN_STYLE[e.origin]}>{ORIGIN_LABEL[e.origin]}</Badge>
           {e.room && (
             <button className="hover:text-foreground hover:underline" onClick={() => onRoom(e.room!)}>
               {e.room}
@@ -544,5 +591,6 @@ function CafeCard({
         </div>
       </CardFooter>
     </Card>
+    </MagicCard>
   );
 }

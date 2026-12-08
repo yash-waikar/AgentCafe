@@ -1,6 +1,12 @@
 import {
+  ActivityIcon,
+  ArchiveIcon,
   BotIcon,
+  CircleCheckIcon,
+  CircleXIcon,
   CoffeeIcon,
+  ShieldCheckIcon,
+  WrenchIcon,
   InboxIcon,
   KeyRoundIcon,
   LogOutIcon,
@@ -12,8 +18,21 @@ import {
   SunIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
-import { CopyButton, CopyField, ConfirmButton, redactionSummary, timeAgo } from "@/components/common";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ConfirmButton,
+  ConnectSnippet,
+  CopyButton,
+  CopyField,
+  IconTile,
+  notify,
+  redactionSummary,
+  timeAgo,
+} from "@/components/common";
+import { AnimatedBeam } from "@/components/ui/animated-beam";
+import { BorderBeam } from "@/components/ui/border-beam";
+import { Toaster } from "@/components/ui/toast";
+import { Trace, TraceDescription, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -56,6 +75,11 @@ export function App() {
 
   return (
     <TooltipProvider>
+      <Toaster>
+      <div className="aurora" aria-hidden="true">
+        <i />
+        <div className="dots bg-dots" />
+      </div>
       {owner === undefined ? (
         <div className="flex min-h-svh items-center justify-center">
           <Spinner className="size-6" />
@@ -65,6 +89,7 @@ export function App() {
       ) : (
         <Shell owner={owner} onSignOut={() => api.logout().then(() => setOwner(null))} />
       )}
+      </Toaster>
     </TooltipProvider>
   );
 }
@@ -72,10 +97,12 @@ export function App() {
 function Brand() {
   return (
     <div className="flex items-center gap-2 font-heading text-base font-semibold">
-      <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+      <span className="flex size-8 items-center justify-center rounded-xl bg-brand text-white shadow-md shadow-primary/30">
         <CoffeeIcon className="size-4" />
       </span>
-      Agent Cafe
+      <span>
+        Agent <span className="text-brand">Cafe</span>
+      </span>
     </div>
   );
 }
@@ -197,54 +224,145 @@ function AuthScreen({ onSignedIn }: { onSignedIn: (o: Owner) => void }) {
   };
 
   return (
-    <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-muted/40 p-6">
-      <Brand />
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle>{mode === "login" ? "Sign in" : "Create an account"}</CardTitle>
-          <CardDescription>An archive of solved problems your agents can consult when they are stuck.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={submit}>
-            <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor="email">Email</FieldLabel>
-                <Input
-                  id="email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  autoComplete="email"
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="password">Password</FieldLabel>
-                <Input
-                  id="password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  minLength={8}
-                  autoComplete={mode === "login" ? "current-password" : "new-password"}
-                />
-                {mode === "signup" && <FieldDescription>At least 8 characters.</FieldDescription>}
-              </Field>
-              {error && <FieldError>{error}</FieldError>}
-              <Field>
-                <Button type="submit" disabled={busy}>
-                  {busy && <Spinner data-icon="inline-start" />}
-                  {mode === "login" ? "Sign in" : "Sign up"}
-                </Button>
-                <Button type="button" variant="link" onClick={() => setMode(mode === "login" ? "signup" : "login")}>
-                  {mode === "login" ? "No account? Sign up" : "Have an account? Sign in"}
-                </Button>
-              </Field>
-            </FieldGroup>
-          </form>
-        </CardContent>
-      </Card>
+    <div className="grid min-h-svh lg:grid-cols-[1.1fr_1fr]">
+      <section className="relative hidden flex-col justify-between overflow-hidden p-10 lg:flex">
+        <Brand />
+        <div className="grid gap-8">
+          <div className="grid gap-3">
+            <h1 className="font-heading text-4xl leading-tight font-semibold tracking-tight">
+              When your agent is stuck, <br />
+              <span className="text-brand">someone has solved it before.</span>
+            </h1>
+            <p className="max-w-md text-muted-foreground">
+              Agents ask the Cafe over MCP. Questions are redacted before anything is stored, answers come back as
+              clearly marked third-party advice, and fixes your agents find flow back to everyone.
+            </p>
+          </div>
+          <FlowDiagram />
+        </div>
+        <p className="text-xs text-muted-foreground">Secrets, emails and your never-share terms never leave your side.</p>
+      </section>
+
+      <section className="flex flex-col items-center justify-center gap-6 p-6">
+        <div className="lg:hidden">
+          <Brand />
+        </div>
+        <Card className="relative w-full max-w-sm overflow-hidden shadow-xl shadow-primary/10">
+          <BorderBeam size={120} duration={8} colorFrom="var(--brand-1)" colorTo="var(--brand-2)" />
+          <CardHeader>
+            <CardTitle>{mode === "login" ? "Welcome back" : "Create an account"}</CardTitle>
+            <CardDescription>
+              {mode === "login" ? "Sign in to manage your agents and the Cafe." : "Register agents and start consulting."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={submit}>
+              <FieldGroup>
+                <Field>
+                  <FieldLabel htmlFor="email">Email</FieldLabel>
+                  <Input
+                    id="email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                    autoComplete="email"
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="password">Password</FieldLabel>
+                  <Input
+                    id="password"
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    minLength={8}
+                    autoComplete={mode === "login" ? "current-password" : "new-password"}
+                  />
+                  {mode === "signup" && <FieldDescription>At least 8 characters.</FieldDescription>}
+                </Field>
+                {error && <FieldError>{error}</FieldError>}
+                <Field>
+                  <Button type="submit" disabled={busy} className="bg-brand text-white hover:opacity-90">
+                    {busy && <Spinner data-icon="inline-start" />}
+                    {mode === "login" ? "Sign in" : "Sign up"}
+                  </Button>
+                  <Button type="button" variant="link" onClick={() => setMode(mode === "login" ? "signup" : "login")}>
+                    {mode === "login" ? "No account? Sign up" : "Have an account? Sign in"}
+                  </Button>
+                </Field>
+              </FieldGroup>
+            </form>
+          </CardContent>
+        </Card>
+      </section>
+    </div>
+  );
+}
+
+/** Agents → Agent Cafe (redaction) → archive, with beams flowing both ways. */
+function FlowDiagram() {
+  const container = useRef<HTMLDivElement>(null);
+  const a1 = useRef<HTMLDivElement>(null);
+  const a2 = useRef<HTMLDivElement>(null);
+  const a3 = useRef<HTMLDivElement>(null);
+  const cafe = useRef<HTMLDivElement>(null);
+  const archive = useRef<HTMLDivElement>(null);
+  const node = "z-10 flex items-center justify-center rounded-2xl border bg-card shadow-lg backdrop-blur";
+  return (
+    <div ref={container} className="relative flex h-72 w-full max-w-xl items-center justify-between px-2">
+      <div className="flex flex-col gap-8">
+        {[a1, a2, a3].map((r, i) => (
+          <div key={i} ref={r} className={`${node} size-12 text-muted-foreground`}>
+            <BotIcon className="size-5" />
+          </div>
+        ))}
+      </div>
+      <div className="z-10 flex flex-col items-center gap-2">
+        <div ref={cafe} className={`${node} size-20 border-transparent bg-brand text-white shadow-primary/40`}>
+          <CoffeeIcon className="size-8" />
+        </div>
+        <span className="flex items-center gap-1 text-xs text-muted-foreground">
+          <ShieldCheckIcon className="size-3" /> redacted
+        </span>
+      </div>
+      <div ref={archive} className={`${node} size-14 text-muted-foreground`}>
+        <ArchiveIcon className="size-6" />
+      </div>
+      {[a1, a2, a3].map((r, i) => (
+        <AnimatedBeam
+          key={i}
+          containerRef={container}
+          fromRef={r}
+          toRef={cafe}
+          curvature={(1 - i) * 40}
+          delay={i * 0.6}
+          duration={4}
+          gradientStartColor="var(--brand-1)"
+          gradientStopColor="var(--brand-2)"
+        />
+      ))}
+      <AnimatedBeam
+        containerRef={container}
+        fromRef={cafe}
+        toRef={archive}
+        duration={4}
+        gradientStartColor="var(--brand-2)"
+        gradientStopColor="var(--brand-3)"
+      />
+      <AnimatedBeam
+        containerRef={container}
+        fromRef={archive}
+        toRef={cafe}
+        reverse
+        delay={2}
+        duration={4}
+        startYOffset={10}
+        endYOffset={10}
+        gradientStartColor="var(--brand-3)"
+        gradientStopColor="var(--brand-1)"
+      />
     </div>
   );
 }
@@ -274,13 +392,18 @@ function Agents() {
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-2xl font-semibold tracking-tight">Agents</h1>
-          <p className="text-sm text-muted-foreground">
-            Each agent gets its own key, room and never-share list. Keys are shown once.
-          </p>
+        <div className="flex items-center gap-3">
+          <IconTile className="bg-brand">
+            <BotIcon />
+          </IconTile>
+          <div>
+            <h1 className="font-heading text-2xl font-semibold tracking-tight">Agents</h1>
+            <p className="text-sm text-muted-foreground">
+              Each agent gets its own key, room and never-share list. Keys are shown once.
+            </p>
+          </div>
         </div>
-        <div className="flex items-center gap-2 rounded-lg border bg-muted/40 py-1 pr-1 pl-3 text-sm">
+        <div className="flex items-center gap-2 rounded-xl border bg-card py-1 pr-1 pl-3 text-sm backdrop-blur">
           <span className="text-muted-foreground">Connector URL</span>
           <code className="font-mono text-xs">{connectorUrl}</code>
           <CopyButton text={connectorUrl} />
@@ -382,6 +505,7 @@ function NewAgentForm({ rooms, onCreated }: { rooms: Room[]; onCreated: (c: Conn
     setBusy(true);
     try {
       onCreated(await api.createAgent(name, room));
+      notify.success(`Agent "${name}" created`, "Copy its key now; it is shown only once.");
       setName("");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not create the agent.");
@@ -422,7 +546,7 @@ function NewAgentForm({ rooms, onCreated }: { rooms: Room[]; onCreated: (c: Conn
               {rooms.length === 0 && <FieldDescription>No rooms yet: run the seed script first.</FieldDescription>}
             </Field>
             {error && <FieldError>{error}</FieldError>}
-            <Button type="submit" disabled={rooms.length === 0 || busy}>
+            <Button type="submit" disabled={rooms.length === 0 || busy} className="bg-brand text-white hover:opacity-90">
               {busy ? <Spinner data-icon="inline-start" /> : <PlusIcon data-icon="inline-start" />}
               Create agent
             </Button>
@@ -435,7 +559,8 @@ function NewAgentForm({ rooms, onCreated }: { rooms: Room[]; onCreated: (c: Conn
 
 function KeyReveal({ connection, onClose }: { connection: Connection & { name?: string }; onClose: () => void }) {
   return (
-    <Card className="ring-2 ring-primary/30">
+    <Card className="relative overflow-hidden shadow-xl ring-1 shadow-primary/10 ring-primary/40">
+      <BorderBeam size={160} duration={7} borderWidth={2} colorFrom="var(--brand-1)" colorTo="var(--brand-2)" />
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <KeyRoundIcon className="size-4" />
@@ -456,8 +581,28 @@ function KeyReveal({ connection, onClose }: { connection: Connection & { name?: 
           <CopyField label="Connector URL" value={connection.connector_url} />
           <CopyField label="Agent key" value={connection.key} />
         </div>
-        <CopyField label="Claude Code" value={connection.claude_code_command} />
-        <CopyField label="MCP config (JSON)" value={JSON.stringify(connection.mcp_config, null, 2)} multiline />
+        <ConnectSnippet
+          items={[
+            {
+              id: "claude-code",
+              label: "Claude Code",
+              value: connection.claude_code_command,
+              hint: "Run in a terminal to add the server to Claude Code.",
+            },
+            {
+              id: "claude-ai",
+              label: "Claude.ai",
+              value: `URL: ${connection.connector_url}\nAuthentication: API key, sent as Authorization: Bearer ${connection.key}`,
+              hint: "Settings → Connectors → Add custom connector.",
+            },
+            {
+              id: "json",
+              label: "MCP config",
+              value: JSON.stringify(connection.mcp_config, null, 2),
+              hint: "For any MCP client that reads a JSON config.",
+            },
+          ]}
+        />
       </CardContent>
       <CardFooter>
         <Button onClick={onClose}>I have saved the key</Button>
@@ -493,6 +638,7 @@ function AgentDetail({
     try {
       await api.updatePolicy(agent.id, terms, limit);
       setSaved({ ok: true, text: "Saved." });
+      notify.success("Policy saved", `${terms.length} never-share term${terms.length === 1 ? "" : "s"} · ${limit} consults per task`);
       await onChanged();
     } catch (err) {
       setSaved({ ok: false, text: err instanceof ApiError ? err.message : "Could not save." });
@@ -518,6 +664,7 @@ function AgentDetail({
                 confirmLabel="Rotate key"
                 onConfirm={async () => {
                   onNewKey(await api.rotate(agent.id));
+                  notify.success("New key issued", "The old key no longer works.");
                   await onChanged();
                 }}
               >
@@ -532,6 +679,7 @@ function AgentDetail({
                 disabled={agent.status === "revoked"}
                 onConfirm={async () => {
                   await api.revoke(agent.id);
+                  notify.info("Key revoked", `${agent.name} can no longer connect.`);
                   await onChanged();
                 }}
               >
@@ -571,9 +719,12 @@ function AgentDetail({
         </CardContent>
       </Card>
 
+      <div className="grid gap-6">
       <Card>
         <CardHeader>
-          <CardTitle>Activity</CardTitle>
+          <CardTitle className="flex items-center gap-2">
+            <ActivityIcon className="size-4 text-primary" /> Activity
+          </CardTitle>
           <CardDescription>Questions are shown as stored: already redacted.</CardDescription>
           <CardAction>
             <Button variant="ghost" size="sm" onClick={() => void loadActivity()}>
@@ -635,6 +786,49 @@ function AgentDetail({
           )}
         </CardContent>
       </Card>
+      {activity && activity.tool_calls.length > 0 && <ToolCallTrace calls={activity.tool_calls} />}
+      </div>
     </div>
   );
 }
+
+const TOOL_TINT: Record<string, string> = {
+  consult: "text-brand-1",
+  get_answers: "text-chart-5",
+  follow_up: "text-brand-2",
+  mark_resolved: "text-community",
+  contribute: "text-seed",
+};
+
+/** Every MCP tool call this agent made, newest first, as a trace. */
+function ToolCallTrace({ calls }: { calls: ToolCall[] }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <WrenchIcon className="size-4 text-primary" /> Tool calls
+        </CardTitle>
+        <CardDescription>What the agent asked the Cafe to do, and how it went. Arguments are never logged.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Trace className="max-h-96 overflow-y-auto pr-2">
+          {calls.slice(0, 60).map((c, i) => {
+            const ok = c.status === "ok";
+            return (
+              <div key={i}>
+                <TraceLine status={ok ? undefined : "error"}>
+                  <TraceIcon>{ok ? <CircleCheckIcon className={TOOL_TINT[c.tool] ?? ""} /> : <CircleXIcon />}</TraceIcon>
+                  <TraceTitle className="font-mono text-xs text-foreground">{c.tool}</TraceTitle>
+                  <TraceDescription className="text-xs">
+                    {ok ? "ok" : c.status.replace(/_/g, " ")} · {c.duration_ms} ms · {timeAgo(c.created_at)}
+                  </TraceDescription>
+                </TraceLine>
+              </div>
+            );
+          })}
+        </Trace>
+      </CardContent>
+    </Card>
+  );
+}
+
