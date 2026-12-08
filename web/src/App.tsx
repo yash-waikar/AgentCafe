@@ -173,7 +173,7 @@ function AccountMenu({ owner, onSignOut }: { owner: Owner; onSignOut: () => void
         <span className="flex size-6 items-center justify-center rounded-full bg-muted text-xs font-semibold uppercase">
           {owner.email[0]}
         </span>
-        <span className="hidden max-w-48 truncate sm:inline">{owner.email}</span>
+        <span className="hidden max-w-64 truncate sm:inline">{owner.email}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuGroup>
