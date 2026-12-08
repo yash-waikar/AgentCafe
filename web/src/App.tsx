@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Agent, Connection, Consult, Owner, Room, ToolCall } from "./api";
 import { api, ApiError } from "./api";
+import { ArchiveBrowser, ReviewQueue } from "./Archive";
 
 export function App() {
   const [owner, setOwner] = useState<Owner | null | undefined>(undefined);
@@ -20,8 +21,40 @@ export function App() {
           Sign out
         </button>
       </header>
-      <Agents />
+      <Tabs />
     </main>
+  );
+}
+
+type Tab = "agents" | "review" | "archive";
+
+function Tabs() {
+  const [tab, setTab] = useState<Tab>("agents");
+  const [pending, setPending] = useState(0);
+  const [rooms, setRooms] = useState<Room[]>([]);
+
+  useEffect(() => {
+    api.rooms().then(setRooms, () => undefined);
+    api.contributions("pending").then((r) => setPending(r.length), () => undefined);
+  }, []);
+
+  return (
+    <>
+      <nav className="tabs">
+        <button className={tab === "agents" ? "active" : ""} onClick={() => setTab("agents")}>
+          Agents
+        </button>
+        <button className={tab === "review" ? "active" : ""} onClick={() => setTab("review")}>
+          Review queue{pending > 0 && <span className="count">{pending}</span>}
+        </button>
+        <button className={tab === "archive" ? "active" : ""} onClick={() => setTab("archive")}>
+          Archive
+        </button>
+      </nav>
+      {tab === "agents" && <Agents />}
+      {tab === "review" && <ReviewQueue onCountChange={setPending} />}
+      {tab === "archive" && <ArchiveBrowser rooms={rooms} />}
+    </>
   );
 }
 

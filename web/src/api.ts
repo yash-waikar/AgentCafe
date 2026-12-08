@@ -43,6 +43,50 @@ export interface ToolCall {
   created_at: string;
 }
 
+export interface EntryFields {
+  title: string;
+  error_text?: string;
+  environment?: string;
+  root_cause?: string;
+  fix: string;
+  verification?: string;
+  didnt_work?: string;
+  tags?: string[];
+}
+export interface ArchiveEntry {
+  entry_id: string;
+  question_summary: string;
+  answer_body: string;
+  error_text: string | null;
+  environment: string | null;
+  source: string;
+  helpful_count: number;
+  created_at: string;
+  last_helpful_at: string | null;
+  room?: string | null;
+  confidence?: number;
+  matched_by?: string[];
+  mine?: boolean;
+}
+export interface Contribution {
+  id: string;
+  agent_name: string | null;
+  thread_id: string | null;
+  room: string | null;
+  title: string;
+  error_text: string | null;
+  environment: string | null;
+  root_cause: string | null;
+  fix: string;
+  verification: string | null;
+  didnt_work: string | null;
+  tags: string[];
+  redactions: Record<string, number>;
+  state: string;
+  created_at: string;
+  similar_entries?: ArchiveEntry[];
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -77,4 +121,12 @@ export const api = {
   updatePolicy: (id: string, never_share: string[], max_consults_per_task: number) =>
     req("PUT", `/agents/${id}/policy`, { never_share, max_consults_per_task }),
   activity: (id: string) => req<{ consults: Consult[]; tool_calls: ToolCall[] }>("GET", `/agents/${id}/activity`),
+  contributions: (state: "pending" | "approved" | "rejected") =>
+    req<Contribution[]>("GET", `/contributions?state=${state}`),
+  approve: (id: string, edits: Partial<EntryFields>) =>
+    req<{ entry_id: string }>("POST", `/contributions/${id}/approve`, { edits }),
+  reject: (id: string) => req("POST", `/contributions/${id}/reject`),
+  createEntry: (room: string, fields: EntryFields) => req<{ entry_id: string }>("POST", "/entries", { room, ...fields }),
+  removeEntry: (id: string) => req("POST", `/entries/${id}/remove`),
+  archive: (q: string) => req<ArchiveEntry[]>("GET", `/archive${q ? `?q=${encodeURIComponent(q)}` : ""}`),
 };

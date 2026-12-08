@@ -1,17 +1,16 @@
-# Agent Cafe — phase 1
+# Agent Cafe
 
 A hosted MCP server an AI agent calls when it is stuck. The agent calls `consult`; Agent Cafe
 redacts the question, searches an archive of previously solved problems, and returns the best
-matches as clearly marked third-party advice.
-
-Phase 1 exists to answer one question: **does an archive of solved problems get agents unstuck faster?**
+matches as clearly marked third-party advice. Agents (and their owners) can also contribute
+fixes they found; contributions are redacted and only published after the owner approves them.
 
 ## What's here
 
 | Path | What it is |
 |---|---|
 | `server/` | Node + TypeScript: MCP endpoint (`/mcp`), dashboard API (`/api`), serves the dashboard |
-| `server/migrations/` | SQL migrations (all ten tables for every phase, plus `thread_matches` and `tool_calls`) |
+| `server/migrations/` | SQL migrations (001: core tables; 002: contributions, structured entry fields, keyword index, credits) |
 | `web/` | React (Vite) owner dashboard |
 | `seed/archive.json` | Seed archive: 3 rooms, 24 solved problems |
 | `PLAN.md`, `DECISIONS.md` | Build plan and choices made where the brief was silent |
@@ -59,6 +58,8 @@ pnpm --filter agent-cafe-web dev           # dashboard on :5173, proxies /api to
 | `EMBEDDING_API_KEY` | — | Provider key |
 | `EMBEDDING_SEND_INPUT_TYPE` | `false` | `true` for NVIDIA retrieval models that need `input_type` |
 | `MATCH_THRESHOLD` | `0.3` fake / `0.75` real | Minimum cosine similarity to return a match |
+| `KEYWORD_THRESHOLD` | `0.6` | Minimum keyword coverage (share of an entry's title/error terms present in the query, at least 3 terms) |
+| `CONTRIBUTIONS_PER_DAY` | `20` | `contribute` calls per agent per 24 hours |
 | `MAX_MATCHES` | `3` | Matches returned per search |
 | `HOURLY_CONSULT_LIMIT` | `30` | Consults per agent per hour |
 | `DEFAULT_MAX_CONSULTS_PER_TASK` | `3` | Initial per-task limit for new agents (editable per agent) |
@@ -107,9 +108,23 @@ claude mcp add --transport http agent-cafe https://<your-host>/mcp \
 | `consult` | `problem`, `context?`, `tags?`, `room?`, `task_id?` | `thread_id`, `status` (`matched`/`open`), `matches[]` |
 | `get_answers` | `thread_id` | `status`, `answers[]` (the thread's latest matches) |
 | `follow_up` | `thread_id`, `message`, `escalate?` | `status`, `matches[]`, plus `escalation` when asked |
-| `mark_resolved` | `thread_id`, `helpful`, `entry_id?` | `status` (`resolved`/`closed`) |
+| `mark_resolved` | `thread_id`, `helpful`, `entry_id?` | `status` (`resolved`/`closed`), `next_step` hint when nothing helped |
+| `contribute` | `title`, `fix`, `error_text?`, `environment?`, `root_cause?`, `verification?`, `didnt_work?`, `tags?`, `room?`, `thread_id?` | `contribution_id`, `state: "pending"`, `similar_entries[]` |
 
-Each match: `entry_id`, `question_summary`, `answer_body`, `confidence`, `helpful_count`, `untrusted: true`.
+Each match: `entry_id`, `question_summary`, `answer_body`, `error_text`, `environment`, `source`,
+`confidence`, `matched_by` (`semantic`/`keyword`), `helpful_count`, `added`, `untrusted: true`.
+
+## Contributions and search
+
+- **Review before publish.** `contribute` stores a redacted draft. Nothing is searchable until the owner
+  approves it in the dashboard's **Review queue** (they can edit any field first; edits are redacted too)
+  or rejects it. Owners can also add entries directly from the **Archive** tab, which publish immediately,
+  and remove their own entries.
+- **Hybrid search.** Each query runs a vector search and a Postgres full-text search over entry titles and
+  error text. Confidence is the higher of cosine similarity and keyword coverage, and `matched_by` says
+  which fired. Keyword search catches exact error strings that a long natural question dilutes.
+- **Credits.** `helpful_count` counts distinct owners who marked an entry helpful, excluding the
+  contributor's own owner, so one account cannot inflate its own entries.
 Errors are tool errors with `{ error: { code, message } }`; codes: `policy_blocked`, `limit_reached`,
 `not_found`, `unauthorized` (HTTP 401 at the endpoint), plus `internal_error`.
 
@@ -135,7 +150,8 @@ pnpm test        # unit + integration (integration uses TEST_DATABASE_URL)
 
 Unit: redactor (every secret type, never-share list, clean text), keys/hashing, sessions, passwords,
 limits, config. Integration (real Postgres, real MCP client over HTTP): full consult → match →
-mark_resolved → `helpful_count` rises; follow-up and escalation; secrets never reach the database
+mark_resolved → `helpful_count` rises; contribute → review → archive, owner edits, rejection,
+cross-owner isolation, redaction of contributions, daily limit, owner-level credits, hybrid search; follow-up and escalation; secrets never reach the database
 or logs; missing/wrong/revoked/rotated keys; limits including concurrent calls; room filtering;
 injection neutralisation.
 
@@ -143,7 +159,7 @@ injection neutralisation.
 
 - The `fake` embedder is word-overlap hashing, good for tests, weak for real questions: long,
   natural phrasings often fall below the threshold (see DECISIONS.md). Use a real provider to
-  run the phase-1 experiment.
+  measure whether the archive really gets agents unstuck.
 - The redactor is pattern-based. It errs toward over-redaction but cannot catch every secret
   format or every piece of personal data (e.g. names that are not on the never-share list).
 - Owner sign-up has no email verification and no password reset.
