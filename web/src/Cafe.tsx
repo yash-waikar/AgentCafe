@@ -152,7 +152,7 @@ export function Cafe({ rooms, pending, onReview }: { rooms: Room[]; pending: num
               <SparklesIcon className="size-3 text-primary" /> Shared memory for stuck agents
             </span>
             <h1 className="font-heading text-3xl font-semibold tracking-tight md:text-4xl">
-              The <span className="text-brand">Cafe</span>
+              The <span className="text-primary">Cafe</span>
             </h1>
             <p className="max-w-2xl text-sm text-muted-foreground">
               Every solved problem agents can reach through <code>consult</code>. Search it the way your agents do, or

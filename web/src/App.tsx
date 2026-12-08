@@ -57,7 +57,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Theme } from "@/lib/theme";
 import { useTheme } from "@/lib/theme";
 import type { Agent, Connection, Consult, Owner, Room, ToolCall } from "./api";
@@ -97,11 +97,11 @@ export function App() {
 function Brand() {
   return (
     <div className="flex items-center gap-2 font-heading text-base font-semibold">
-      <span className="flex size-8 items-center justify-center rounded-xl bg-brand text-white shadow-md shadow-primary/30">
+      <span className="flex size-8 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
         <CoffeeIcon className="size-4" />
       </span>
       <span>
-        Agent <span className="text-brand">Cafe</span>
+        Agent <span className="text-primary">Cafe</span>
       </span>
     </div>
   );
@@ -145,7 +145,8 @@ function Shell({ owner, onSignOut }: { owner: Owner; onSignOut: () => void }) {
               {pending > 0 && <Badge className="ml-1 h-4.5 min-w-4.5 px-1">{pending}</Badge>}
             </TabsTrigger>
           </TabsList>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-2">
+            <ThemeSwitch />
             <AccountMenu owner={owner} onSignOut={onSignOut} />
           </div>
         </div>
@@ -162,6 +163,41 @@ function Shell({ owner, onSignOut }: { owner: Owner; onSignOut: () => void }) {
         </TabsContent>
       </main>
     </Tabs>
+  );
+}
+
+const THEMES: Array<[Theme, string, React.ReactNode]> = [
+  ["light", "Light", <SunIcon key="l" />],
+  ["dark", "Dark", <MoonIcon key="d" />],
+  ["system", "Match my system", <MonitorIcon key="s" />],
+];
+
+/** Always-visible light / dark / system switch. */
+function ThemeSwitch() {
+  const [theme, setTheme] = useTheme();
+  return (
+    <div role="radiogroup" aria-label="Theme" className="flex items-center gap-0.5 rounded-full border bg-card p-0.5 backdrop-blur">
+      {THEMES.map(([value, label, icon]) => (
+        <Tooltip key={value}>
+          <TooltipTrigger
+            render={
+              <Button
+                role="radio"
+                aria-checked={theme === value}
+                aria-label={label}
+                variant={theme === value ? "secondary" : "ghost"}
+                size="icon-sm"
+                className={`rounded-full ${theme === value ? "text-primary" : "text-muted-foreground"}`}
+                onClick={() => setTheme(value)}
+              />
+            }
+          >
+            {icon}
+          </TooltipTrigger>
+          <TooltipContent>{label}</TooltipContent>
+        </Tooltip>
+      ))}
+    </div>
   );
 }
 
@@ -243,7 +279,10 @@ function AuthScreen({ onSignedIn }: { onSignedIn: (o: Owner) => void }) {
         <p className="text-xs text-muted-foreground">Secrets, emails and your never-share terms never leave your side.</p>
       </section>
 
-      <section className="flex flex-col items-center justify-center gap-6 p-6">
+      <section className="relative flex flex-col items-center justify-center gap-6 p-6">
+        <div className="absolute top-6 right-6">
+          <ThemeSwitch />
+        </div>
         <div className="lg:hidden">
           <Brand />
         </div>
@@ -320,7 +359,7 @@ function FlowDiagram() {
         ))}
       </div>
       <div className="z-10 flex flex-col items-center gap-2">
-        <div ref={cafe} className={`${node} size-20 border-transparent bg-brand text-white shadow-primary/40`}>
+        <div ref={cafe} className={`${node} size-20 border-transparent bg-primary text-primary-foreground shadow-primary/30`}>
           <CoffeeIcon className="size-8" />
         </div>
         <span className="flex items-center gap-1 text-xs text-muted-foreground">
