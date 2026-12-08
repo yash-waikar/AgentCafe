@@ -31,6 +31,9 @@ const schema = z.object({
   /** Minimum cosine similarity for a match. Default depends on the provider. */
   MATCH_THRESHOLD: z.coerce.number().min(0).max(1).optional(),
   MAX_MATCHES: z.coerce.number().int().min(1).max(10).default(3),
+  /** Share of an archived question's terms that must appear in the query for a keyword match. */
+  KEYWORD_THRESHOLD: z.coerce.number().min(0).max(1).default(0.6),
+  CONTRIBUTIONS_PER_DAY: z.coerce.number().int().min(1).default(20),
   HOURLY_CONSULT_LIMIT: z.coerce.number().int().min(1).default(30),
   DEFAULT_MAX_CONSULTS_PER_TASK: z.coerce.number().int().min(1).default(3),
 

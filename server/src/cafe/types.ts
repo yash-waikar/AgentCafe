@@ -54,4 +54,27 @@ export interface MarkResolvedInput {
 export interface MarkResolvedResult {
   thread_id: string;
   status: ThreadStatus;
+  next_step?: string;
+}
+
+export interface ContributionFields {
+  title: string;
+  error_text?: string;
+  environment?: string;
+  root_cause?: string;
+  fix: string;
+  verification?: string;
+  didnt_work?: string;
+  tags?: string[];
+}
+
+export interface ContributeInput extends ContributionFields {
+  room?: string;
+  thread_id?: string;
+}
+
+export interface ContributeResult {
+  contribution_id: string;
+  state: "pending";
+  similar_entries: import("../archive/search.js").ArchiveMatch[];
 }

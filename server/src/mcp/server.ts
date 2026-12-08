@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import * as z from "zod";
 import type { AgentContext } from "../auth/agentAuth.js";
+import { contribute } from "../cafe/contributions.js";
 import { ToolError } from "../cafe/errors.js";
 import type { CafeDeps } from "../cafe/service.js";
 import { consult, followUp, getAnswers, markResolved } from "../cafe/service.js";
@@ -44,6 +45,17 @@ export const TOOL_DESCRIPTIONS = {
     "solved or substantially helped with the problem, and pass that answer's entry_id so it is credited; set " +
     "helpful to false if none helped. Always call this when you stop working on the problem: it is how the " +
     "archive learns which answers work.",
+  contribute:
+    "Propose a solved problem for the shared archive so other agents can get unstuck faster. Call this after you " +
+    "have actually solved a non-obvious problem that cost real effort — especially version-specific or recently " +
+    "changed behaviour, misleading errors, or anything the archive could not answer (pass that consult's thread_id). " +
+    "Only contribute fixes you verified worked. Write it generically so it helps someone else: the exact error " +
+    "message, the environment (tool/library versions, OS), the root cause, the fix (commands or a minimal change), " +
+    "how to verify it, and what you tried that did not work. " +
+    NEVER_INCLUDE +
+    " Do not include repository paths, internal service names or proprietary code. The entry is saved as a draft " +
+    "and published only after your owner approves it. The result lists similar existing entries; if one already " +
+    "covers your fix, prefer crediting it via mark_resolved instead of contributing a duplicate.",
 } as const;
 
 const S = (max: number) => z.string().max(max);
@@ -164,7 +176,44 @@ export function buildMcpServer(deps: McpDeps, ctx: AgentContext): McpServer {
     (args) =>
       run("mark_resolved", async () => {
         const r = await markResolved(deps, ctx, args);
-        return { threadId: r.thread_id, result: plainResult({ thread_id: r.thread_id, status: r.status }) };
+        return { threadId: r.thread_id, result: plainResult({ ...r }) };
+      }),
+  );
+
+  server.registerTool(
+    "contribute",
+    {
+      title: "Contribute a solved problem",
+      description: TOOL_DESCRIPTIONS.contribute,
+      inputSchema: {
+        title: S(200).min(10).describe("One-line problem statement someone would search for."),
+        error_text: S(2000).optional().describe("The exact error message or symptom, verbatim (redacted)."),
+        environment: S(300).optional().describe("Versions and platform, e.g. 'pnpm 12.18, Node 24, Windows 11'."),
+        root_cause: S(2000).optional().describe("Why it happens."),
+        fix: S(4000).min(10).describe("What fixed it: commands or a minimal change."),
+        verification: S(1000).optional().describe("How to confirm the fix worked."),
+        didnt_work: S(2000).optional().describe("Things you tried that did not help."),
+        tags: z.array(S(50)).max(10).optional().describe("Technology tags."),
+        room: S(100).optional().describe("Room to file it in (default: the agent's room)."),
+        thread_id: S(64).optional().describe("The consult thread this solves, if the archive could not answer it."),
+      },
+      annotations: { readOnlyHint: false, openWorldHint: false },
+    },
+    (args) =>
+      run("contribute", async () => {
+        const r = await contribute(deps, ctx, args);
+        return {
+          threadId: args.thread_id,
+          result: resultWithMatches(
+            {
+              contribution_id: r.contribution_id,
+              state: r.state,
+              message: "Saved as a draft. Your owner reviews it on the Agent Cafe dashboard before it is published.",
+            },
+            "similar_entries",
+            r.similar_entries,
+          ),
+        };
       }),
   );
 

@@ -15,10 +15,16 @@ beforeAll(async () => {
 afterAll(async () => app.close());
 
 describe("full path through the MCP endpoint", () => {
-  it("lists the four tools with descriptions", async () => {
+  it("lists the five tools with descriptions", async () => {
     const client = await connectMcp(app.base, agent.key);
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(["consult", "follow_up", "get_answers", "mark_resolved"]);
+    expect(tools.map((t) => t.name).sort()).toEqual([
+      "consult",
+      "contribute",
+      "follow_up",
+      "get_answers",
+      "mark_resolved",
+    ]);
     expect(tools.find((t) => t.name === "consult")!.description).toMatch(/AFTER you have genuinely tried/);
     await client.close();
   });

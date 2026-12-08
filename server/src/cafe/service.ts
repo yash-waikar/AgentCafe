@@ -37,7 +37,30 @@ export const CONTEXT_MARKER = "\n\n[context]\n";
 export const MAX_FOLLOW_UPS_PER_THREAD = 5;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Phase 2 seam: live responders. */
+export const CONTRIBUTE_HINT =
+  "If you go on to solve this problem yourself, call contribute with this thread_id to propose the fix as an " +
+  "archive entry (your owner reviews it before it is published).";
+
+/**
+ * Record that an owner's agent found an entry helpful. helpful_count = distinct owners who credited it,
+ * not counting the owner who contributed it, so nobody can vouch for their own entries.
+ */
+export async function creditEntry(tx: Queryable, entryId: string, threadId: string, ownerId: string): Promise<void> {
+  await tx.query(
+    "INSERT INTO entry_credits (entry_id, thread_id, owner_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
+    [entryId, threadId, ownerId],
+  );
+  await tx.query(
+    `UPDATE archive_entries e
+        SET helpful_count = (SELECT count(DISTINCT c.owner_id) FROM entry_credits c
+                              WHERE c.entry_id = e.id AND c.owner_id IS DISTINCT FROM e.contributor_owner_id),
+            last_helpful_at = CASE WHEN e.contributor_owner_id IS DISTINCT FROM $2 THEN now() ELSE e.last_helpful_at END
+      WHERE e.id = $1`,
+    [entryId, ownerId],
+  );
+}
+
+/** Live responders: not available. */
 export function escalate(): { available: false; message: string } {
   return {
     available: false,
@@ -50,13 +73,20 @@ function redactor(ctx: AgentContext) {
   return (s: string) => redact(s, { neverShare: ctx.policy.neverShare });
 }
 
-async function searchFor(deps: CafeDeps, db: Queryable, text: string, roomId: string | null): Promise<ArchiveMatch[]> {
+export async function searchFor(
+  deps: CafeDeps,
+  db: Queryable,
+  text: string,
+  roomId: string | null,
+): Promise<ArchiveMatch[]> {
   const [vector] = await deps.embedder.embed([text], "query");
   return searchArchive(db, {
     vector: vector!,
+    text,
     embeddingModel: deps.embedder.model,
     roomId,
     threshold: deps.config.matchThreshold,
+    keywordThreshold: deps.config.KEYWORD_THRESHOLD,
     limit: deps.config.MAX_MATCHES,
   });
 }
@@ -64,8 +94,9 @@ async function searchFor(deps: CafeDeps, db: Queryable, text: string, roomId: st
 async function saveMatches(tx: Queryable, threadId: string, round: number, matches: ArchiveMatch[]): Promise<void> {
   for (const [rank, m] of matches.entries()) {
     await tx.query(
-      "INSERT INTO thread_matches (thread_id, entry_id, round, confidence, rank) VALUES ($1, $2, $3, $4, $5)",
-      [threadId, m.entry_id, round, m.confidence, rank],
+      `INSERT INTO thread_matches (thread_id, entry_id, round, confidence, rank, matched_by)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [threadId, m.entry_id, round, m.confidence, rank, m.matched_by],
     );
   }
 }
@@ -155,10 +186,17 @@ export async function getAnswers(deps: CafeDeps, ctx: AgentContext, threadId: st
     entry_id: string;
     question_summary: string;
     answer_body: string;
+    error_text: string | null;
+    environment: string | null;
+    source: string;
     confidence: number;
+    matched_by: ArchiveMatch["matched_by"];
     helpful_count: number;
+    created_at: Date;
+    last_helpful_at: Date | null;
   }>(
-    `SELECT tm.entry_id, e.question_summary, e.answer_body, tm.confidence, e.helpful_count
+    `SELECT tm.entry_id, e.question_summary, e.answer_body, e.error_text, e.environment, e.source::text AS source,
+            tm.confidence, tm.matched_by, e.helpful_count, e.created_at, e.last_helpful_at
        FROM thread_matches tm JOIN archive_entries e ON e.id = tm.entry_id
       WHERE tm.thread_id = $1
         -- latest round = number of follow-ups (0 = the consult itself); may legitimately be empty
@@ -170,7 +208,13 @@ export async function getAnswers(deps: CafeDeps, ctx: AgentContext, threadId: st
   return {
     thread_id: thread.id,
     status: thread.status,
-    answers: rows.map((r) => ({ ...r, confidence: Number(r.confidence), untrusted: true as const })),
+    answers: rows.map((r) => ({
+      ...r,
+      confidence: Number(r.confidence),
+      created_at: r.created_at.toISOString(),
+      last_helpful_at: r.last_helpful_at?.toISOString() ?? null,
+      untrusted: true as const,
+    })),
   };
 }
 
@@ -233,10 +277,12 @@ export async function markResolved(
       );
       // Only entries actually returned for this thread can be credited.
       if (!rowCount) throw new ToolError("not_found", "That entry_id was not returned for this thread.");
-      await tx.query("UPDATE archive_entries SET helpful_count = helpful_count + 1 WHERE id = $1", [input.entry_id]);
+      await creditEntry(tx, input.entry_id, thread.id, ctx.ownerId);
     }
     const status: ThreadStatus = input.helpful ? "resolved" : "closed";
     await tx.query("UPDATE threads SET status = $2, resolved_at = now() WHERE id = $1", [thread.id, status]);
-    return { thread_id: thread.id, status };
+    const result: MarkResolvedResult = { thread_id: thread.id, status };
+    if (!input.helpful) result.next_step = CONTRIBUTE_HINT;
+    return result;
   });
 }

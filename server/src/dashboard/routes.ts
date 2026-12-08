@@ -3,6 +3,15 @@ import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
 import * as z from "zod";
 import { generateKey } from "../auth/keys.js";
+import {
+  approveContribution,
+  createDirectEntry,
+  listContributions,
+  rejectContribution,
+} from "../cafe/contributions.js";
+import { ToolError } from "../cafe/errors.js";
+import { searchFor } from "../cafe/service.js";
+import type { Embedder } from "../embeddings/embedder.js";
 import { hashPassword, verifyPassword } from "../auth/passwords.js";
 import { createSessionToken, SESSION_COOKIE, SESSION_MAX_AGE_MS, verifySessionToken } from "../auth/session.js";
 import type { Config } from "../config.js";
@@ -12,7 +21,19 @@ import { withTransaction } from "../db/pool.js";
 interface Deps {
   db: Db;
   config: Config;
+  embedder: Embedder;
 }
+
+const Fields = z.object({
+  title: z.string().trim().min(10).max(200),
+  error_text: z.string().max(2000).optional(),
+  environment: z.string().max(300).optional(),
+  root_cause: z.string().max(2000).optional(),
+  fix: z.string().trim().min(10).max(4000),
+  verification: z.string().max(1000).optional(),
+  didnt_work: z.string().max(2000).optional(),
+  tags: z.array(z.string().trim().min(1).max(50)).max(10).optional(),
+});
 
 type AuthedRequest = Request & { ownerId: string };
 
@@ -38,8 +59,9 @@ function connection(config: Config, key: string) {
   };
 }
 
-export function dashboardRouter({ db, config }: Deps): Router {
+export function dashboardRouter({ db, config, embedder }: Deps): Router {
   const r = Router();
+  const cafe = { db, config, embedder };
 
   const setSession = (res: Response, ownerId: string) =>
     res.cookie(SESSION_COOKIE, createSessionToken(ownerId, config.SESSION_SECRET), {
@@ -179,6 +201,94 @@ export function dashboardRouter({ db, config }: Deps): Router {
       [id, [...new Set(p.data.never_share)], p.data.max_consults_per_task],
     );
     res.json({ id, ...p.data });
+  });
+
+  // ---- Contributions and archive ----
+
+  const sendToolError = (res: Response, err: unknown) => {
+    if (err instanceof ToolError) {
+      const status = err.code === "not_found" ? 404 : 400;
+      return void res.status(status).json({ error: err.message, code: err.code });
+    }
+    throw err;
+  };
+
+  r.get("/contributions", requireOwner, async (req, res) => {
+    const state = z.enum(["pending", "approved", "rejected"]).catch("pending").parse(req.query.state);
+    const items = await listContributions(db, (req as AuthedRequest).ownerId, state);
+    // For pending drafts, show what already exists so the owner can spot duplicates.
+    const withSimilar = await Promise.all(
+      items.map(async (c) =>
+        state === "pending"
+          ? { ...c, similar_entries: await searchFor(cafe, db, [c.title, c.error_text].filter(Boolean).join("\n"), null) }
+          : c,
+      ),
+    );
+    res.json(withSimilar);
+  });
+
+  r.post("/contributions/:id/approve", requireOwner, async (req, res) => {
+    const p = Fields.partial().safeParse(req.body?.edits ?? {});
+    if (!p.success) return void res.status(400).json({ error: p.error.issues[0]?.message ?? "Invalid input." });
+    try {
+      res.json(await approveContribution(cafe, (req as AuthedRequest).ownerId, String(req.params.id), p.data));
+    } catch (err) {
+      sendToolError(res, err);
+    }
+  });
+
+  r.post("/contributions/:id/reject", requireOwner, async (req, res) => {
+    try {
+      await rejectContribution(db, (req as AuthedRequest).ownerId, String(req.params.id));
+      res.json({ id: req.params.id, state: "rejected" });
+    } catch (err) {
+      sendToolError(res, err);
+    }
+  });
+
+  r.post("/entries", requireOwner, async (req, res) => {
+    const p = Fields.extend({ room: z.string().trim().min(1).max(100) }).safeParse(req.body);
+    if (!p.success) return void res.status(400).json({ error: p.error.issues[0]?.message ?? "Invalid input." });
+    const { room, ...fields } = p.data;
+    try {
+      res.status(201).json(await createDirectEntry(cafe, (req as AuthedRequest).ownerId, room, fields));
+    } catch (err) {
+      sendToolError(res, err);
+    }
+  });
+
+  r.post("/entries/:id/remove", requireOwner, async (req, res) => {
+    const r2 = await db.query(
+      `UPDATE archive_entries SET removed_at = now()
+        WHERE id::text = $1 AND contributor_owner_id = $2 AND removed_at IS NULL`,
+      [req.params.id, (req as AuthedRequest).ownerId],
+    );
+    if (!r2.rowCount) return void res.status(404).json({ error: "You can only remove entries you contributed." });
+    res.json({ id: req.params.id, removed: true });
+  });
+
+  r.get("/archive", requireOwner, async (req, res) => {
+    const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 500) : "";
+    const ownerId = (req as AuthedRequest).ownerId;
+    if (q) {
+      const matches = await searchFor({ ...cafe, config: { ...config, MAX_MATCHES: 10 } }, db, q, null);
+      const mine = await db.query<{ id: string }>(
+        "SELECT id FROM archive_entries WHERE contributor_owner_id = $1 AND id = ANY($2::uuid[])",
+        [ownerId, matches.map((m) => m.entry_id)],
+      );
+      const mineIds = new Set(mine.rows.map((r) => r.id));
+      return void res.json(matches.map((m) => ({ ...m, mine: mineIds.has(m.entry_id) })));
+    }
+    const { rows } = await db.query(
+      `SELECT e.id AS entry_id, e.question_summary, e.answer_body, e.error_text, e.environment, e.source::text AS source,
+              e.helpful_count, e.created_at, e.last_helpful_at, r.name AS room,
+              (e.contributor_owner_id = $1) AS mine
+         FROM archive_entries e LEFT JOIN rooms r ON r.id = e.room_id
+        WHERE e.removed_at IS NULL
+        ORDER BY e.created_at DESC LIMIT 100`,
+      [ownerId],
+    );
+    res.json(rows);
   });
 
   r.get("/agents/:id/activity", requireOwner, async (req, res) => {

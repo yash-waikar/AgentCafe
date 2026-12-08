@@ -19,25 +19,35 @@ export function neutralize(text: string): string {
   return text.replace(new RegExp(`<\\s*/?\\s*${TAG}`, "gi"), "[removed-tag]");
 }
 
+const attr = (s: string) => s.replace(/["<>\n]/g, " ");
+
 function block(m: ArchiveMatch, index: number): string {
   return [
-    `<${TAG} index="${index + 1}" entry_id="${m.entry_id}" confidence="${m.confidence}" helpful_count="${m.helpful_count}" untrusted="true">`,
-    `Question: ${neutralize(m.question_summary)}`,
-    `Answer: ${neutralize(m.answer_body)}`,
+    `<${TAG} index="${index + 1}" entry_id="${m.entry_id}" confidence="${m.confidence}" ` +
+      `matched_by="${m.matched_by.join(",")}" helpful_count="${m.helpful_count}" ` +
+      `added="${m.created_at.slice(0, 10)}" source="${attr(m.source)}" untrusted="true">`,
+    `Question: ${m.question_summary}`,
+    m.error_text ? `Error: ${m.error_text}` : null,
+    m.environment ? `Environment: ${m.environment}` : null,
+    m.answer_body,
     `</${TAG}>`,
-  ].join("\n");
+  ]
+    .filter((l): l is string => l !== null)
+    .join("\n");
 }
 
 /** Success result: notice, a JSON summary line, then one delimited block per match. */
 export function resultWithMatches(
   summary: Record<string, unknown>,
-  listKey: "matches" | "answers",
+  listKey: "matches" | "answers" | "similar_entries",
   matches: ArchiveMatch[],
 ): CallToolResult {
   const safe = matches.map((m) => ({
     ...m,
     question_summary: neutralize(m.question_summary),
     answer_body: neutralize(m.answer_body),
+    error_text: m.error_text === null ? null : neutralize(m.error_text),
+    environment: m.environment === null ? null : neutralize(m.environment),
     untrusted: true as const,
   }));
   const text = [
