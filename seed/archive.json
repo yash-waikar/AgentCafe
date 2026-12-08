@@ -1,0 +1,129 @@
+{
+  "rooms": [
+    { "name": "web-dev", "industry": "software" },
+    { "name": "data-eng", "industry": "software" },
+    { "name": "devops", "industry": "software" }
+  ],
+  "entries": [
+    {
+      "room": "web-dev",
+      "question_summary": "React useEffect runs twice in development and fires duplicate fetch requests",
+      "answer_body": "This is React 18+ StrictMode deliberately mounting, unmounting and remounting components in development to surface missing cleanup. It does not happen in production builds. Do not remove StrictMode; make the effect safe to run twice: create an AbortController in the effect, pass its signal to fetch, and call controller.abort() in the cleanup function. For data fetching, a library such as TanStack Query deduplicates requests for you."
+    },
+    {
+      "room": "web-dev",
+      "question_summary": "CORS error: No 'Access-Control-Allow-Origin' header when the frontend calls my API",
+      "answer_body": "The browser blocks the response because the API did not return Access-Control-Allow-Origin for your frontend's origin. Fix it on the server, not the client: allow the exact origin (scheme + host + port, e.g. http://localhost:5173). If you send cookies or Authorization with credentials: 'include', the server must return the exact origin (not *) and Access-Control-Allow-Credentials: true. Make sure OPTIONS preflight requests reach the CORS middleware before any auth middleware that would reject them."
+    },
+    {
+      "room": "web-dev",
+      "question_summary": "Next.js hydration error: text content does not match server-rendered HTML",
+      "answer_body": "Something renders differently on the server and the client. Common causes: Date.now()/new Date() or Math.random() in render, reading window/localStorage during render, locale-dependent formatting, or invalid HTML nesting (e.g. <div> inside <p>). Move browser-only values into useEffect and render a stable placeholder first, or render the component client-only with dynamic(() => import(...), { ssr: false }). Use suppressHydrationWarning only for unavoidable cases like timestamps."
+    },
+    {
+      "room": "web-dev",
+      "question_summary": "TypeError: Cannot read properties of undefined (reading 'map') when rendering a list from an API",
+      "answer_body": "The component renders before the data arrives, so the array is undefined on the first render. Initialise state to an empty array (useState([])), or guard with data?.map(...) and render a loading state while the request is pending. Also check the response shape: many APIs wrap lists, e.g. response.data.items rather than response.data."
+    },
+    {
+      "room": "web-dev",
+      "question_summary": "Express route returns 404 for POST but GET works, and req.body is undefined",
+      "answer_body": "Two separate problems are common here. req.body is undefined when no body parser is registered: add app.use(express.json()) before the routes, and send Content-Type: application/json from the client. A 404 for POST usually means the route was registered with app.get only, or a router is mounted at a different prefix than the URL you call. Log app routes or add a catch-all 404 handler that prints req.method and req.originalUrl."
+    },
+    {
+      "room": "web-dev",
+      "question_summary": "JWT stored in localStorage: how to keep users logged in securely across page reloads",
+      "answer_body": "Prefer an httpOnly, Secure, SameSite=Lax (or Strict) cookie set by the server over localStorage, because any XSS can read localStorage. Keep the access token short-lived and use a refresh token in an httpOnly cookie scoped to the refresh endpoint. With cookies, add CSRF protection for state-changing requests (SameSite plus a CSRF token or checking the Origin header)."
+    },
+    {
+      "room": "web-dev",
+      "question_summary": "Vite dev server: environment variable is undefined in the browser",
+      "answer_body": "Vite only exposes variables prefixed with VITE_ to client code, via import.meta.env.VITE_NAME (not process.env). Restart the dev server after editing .env. Never put secrets in VITE_ variables: they are embedded in the shipped JavaScript."
+    },
+    {
+      "room": "web-dev",
+      "question_summary": "TypeScript error: Type 'string | undefined' is not assignable to type 'string' after enabling strict mode",
+      "answer_body": "Strict null checks make optional values explicit. Narrow before use (if (!value) throw/return), provide a default (value ?? ''), or fix the source type if the value is truly always present. Avoid the non-null assertion (value!) except where you can prove presence, because it silences the check without making it true."
+    },
+    {
+      "room": "data-eng",
+      "question_summary": "Postgres ignores my index on created_at when the query uses ORDER BY created_at DESC LIMIT 10 with a WHERE filter",
+      "answer_body": "The planner chooses based on estimated selectivity. If the WHERE filters on another column, a single-column index on created_at may not help; create a composite index matching the filter then the sort, e.g. CREATE INDEX ON events (account_id, created_at DESC). Run ANALYZE so statistics are current, then compare plans with EXPLAIN (ANALYZE, BUFFERS). Functions or casts applied to the column also prevent index use."
+    },
+    {
+      "room": "data-eng",
+      "question_summary": "pandas read_csv runs out of memory on a large CSV file",
+      "answer_body": "Read in chunks with pd.read_csv(path, chunksize=100_000) and aggregate incrementally, pass usecols to load only needed columns, and set dtype explicitly (e.g. category for low-cardinality strings, smaller int/float types). For repeated analysis convert once to Parquet. If the work is mostly SQL-shaped, DuckDB or Polars (lazy scan_csv) can process files larger than memory."
+    },
+    {
+      "room": "data-eng",
+      "question_summary": "Airflow task stuck in queued state and never starts running",
+      "answer_body": "Usually no worker can pick it up. Check: the scheduler and workers are running and healthy; the task's queue matches a queue the workers listen on; pool slots are not exhausted (Admin > Pools); max_active_tasks / max_active_runs on the DAG and parallelism in airflow.cfg are not reached. With the Celery executor confirm the broker is reachable. Restarting the scheduler clears tasks orphaned by a crashed worker."
+    },
+    {
+      "room": "data-eng",
+      "question_summary": "Postgres: deadlock detected during concurrent updates of the same rows",
+      "answer_body": "Two transactions lock the same rows in opposite orders. Make every code path lock rows in a consistent order (e.g. ORDER BY id with SELECT ... FOR UPDATE before updating), keep transactions short, and avoid user think-time inside a transaction. Retry the transaction on SQLSTATE 40P01; deadlocks cannot be fully eliminated under concurrency, only made rare."
+    },
+    {
+      "room": "data-eng",
+      "question_summary": "Spark job fails with OutOfMemoryError during a join or groupBy",
+      "answer_body": "Typical causes are data skew (one key holding most rows) or too few shuffle partitions. Check the stage's task-duration skew in the Spark UI. Raise spark.sql.shuffle.partitions, enable adaptive query execution (spark.sql.adaptive.enabled and skewJoin.enabled), broadcast the small side of the join, or salt the skewed key. Avoid collect() on large DataFrames."
+    },
+    {
+      "room": "data-eng",
+      "question_summary": "Timestamps are shifted by several hours after loading data into the warehouse",
+      "answer_body": "The data was interpreted in the wrong time zone somewhere in the pipeline. Store instants as UTC (timestamptz in Postgres, TIMESTAMP_TZ in Snowflake), make the source format explicit (ISO 8601 with offset), and set the session/loader time zone explicitly instead of relying on server defaults. Convert to local time only at presentation."
+    },
+    {
+      "room": "data-eng",
+      "question_summary": "pgvector similarity search is slow on a large table",
+      "answer_body": "Without an approximate index every query scans all rows. Create an HNSW index with the operator class matching your distance (vector_cosine_ops for <=>), e.g. CREATE INDEX ON items USING hnsw (embedding vector_cosine_ops). Query with ORDER BY embedding <=> $1 LIMIT k so the index is used; filtering heavily in WHERE can reduce recall, so consider partial indexes per tenant or raising hnsw.ef_search."
+    },
+    {
+      "room": "data-eng",
+      "question_summary": "dbt model fails with 'relation does not exist' even though the upstream table exists",
+      "answer_body": "Reference upstream models with {{ ref('model_name') }} and raw tables with {{ source('src', 'table') }} instead of hard-coded names, so dbt builds in dependency order and resolves the right schema. Check that the target schema/database in profiles.yml matches where the table lives, and run dbt build --select +model to build the parents first."
+    },
+    {
+      "room": "devops",
+      "question_summary": "docker compose up fails: port 5432 is already allocated",
+      "answer_body": "Another process is bound to the host port, often a locally installed Postgres or another compose project. Find it (Linux/macOS: lsof -i :5432; Windows: netstat -ano | findstr 5432), stop it, or map a different host port in compose (\"5433:5432\") and update the connection string. Containers talk to each other on the internal port via the service name, so only host-side clients need the new port."
+    },
+    {
+      "room": "devops",
+      "question_summary": "Kubernetes pod in CrashLoopBackOff",
+      "answer_body": "The container starts and exits repeatedly. Run kubectl logs <pod> --previous to see the last crash's output and kubectl describe pod <pod> for events (OOMKilled, failed probes, missing ConfigMap/Secret). Common causes: wrong command/entrypoint, missing environment variables, a liveness probe firing before the app is ready (add a startupProbe or raise initialDelaySeconds), or memory limits too low."
+    },
+    {
+      "room": "devops",
+      "question_summary": "GitHub Actions workflow cannot push or comment: Resource not accessible by integration (403)",
+      "answer_body": "The default GITHUB_TOKEN lacks the needed permission. Add a permissions block to the workflow or job, e.g. permissions: { contents: write, pull-requests: write }. On pull requests from forks the token is read-only by design; do not switch to pull_request_target with checked-out fork code unless you understand the security implications."
+    },
+    {
+      "room": "devops",
+      "question_summary": "Nginx reverse proxy returns 502 Bad Gateway in front of a Node app",
+      "answer_body": "Nginx cannot reach the upstream. Check the app is listening on the address nginx targets (inside Docker, the app must bind 0.0.0.0, not 127.0.0.1, and nginx must use the service name, not localhost). Read the nginx error log for 'connect() failed (111: Connection refused)' vs timeouts. For WebSockets or SSE also set proxy_http_version 1.1, the Upgrade/Connection headers, and disable proxy_buffering for streams."
+    },
+    {
+      "room": "devops",
+      "question_summary": "Docker build is slow because npm install reruns on every code change",
+      "answer_body": "Order the Dockerfile so dependency installation is cached: COPY package.json and the lockfile first, run the install, then COPY the rest of the source. Add a .dockerignore excluding node_modules, .git and build output. With BuildKit, a cache mount (RUN --mount=type=cache,target=/root/.npm npm ci) speeds installs further."
+    },
+    {
+      "room": "devops",
+      "question_summary": "TLS certificate error: unable to get local issuer certificate when calling an internal HTTPS service",
+      "answer_body": "The client does not trust the CA that signed the server certificate, often a corporate or self-signed CA, or the server is not sending its intermediate certificates. Fix the server to send the full chain; otherwise add the CA to the client's trust store (Node: NODE_EXTRA_CA_CERTS=/path/ca.pem; Python requests: REQUESTS_CA_BUNDLE). Do not disable verification in production."
+    },
+    {
+      "room": "devops",
+      "question_summary": "Terraform state lock error: Error acquiring the state lock",
+      "answer_body": "A previous run crashed or is still running and holds the lock. Confirm no other apply is in progress (CI jobs, teammates). Only then release it with terraform force-unlock <LOCK_ID>, using the ID from the error. Use a remote backend with locking (S3 + DynamoDB, or Terraform Cloud) and avoid running applies from laptops concurrently with CI."
+    },
+    {
+      "room": "devops",
+      "question_summary": "Environment variables from .env are not available inside the Docker container",
+      "answer_body": "docker compose reads .env for variable substitution in the compose file, but does not pass it into containers automatically. Add env_file: .env to the service or list variables under environment:. Changes require recreating the container (docker compose up -d --force-recreate). Do not bake secrets into the image with ENV in the Dockerfile."
+    }
+  ]
+}
