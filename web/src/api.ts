@@ -87,6 +87,52 @@ export interface Contribution {
   similar_entries?: ArchiveEntry[];
 }
 
+export type CafeOrigin = "seed" | "mine" | "community";
+export interface CafeEntry {
+  entry_id: string;
+  question_summary: string;
+  answer_body: string;
+  error_text: string | null;
+  environment: string | null;
+  root_cause: string | null;
+  fix: string | null;
+  verification: string | null;
+  didnt_work: string | null;
+  tags: string[];
+  helpful_count: number;
+  created_at: string;
+  last_helpful_at: string | null;
+  room: string | null;
+  industry: string;
+  origin: CafeOrigin;
+  mine: boolean;
+  confidence?: number;
+  matched_by?: string[];
+}
+export interface CafeParams {
+  q?: string;
+  industry?: string;
+  room?: string;
+  tag?: string;
+  source?: "all" | "community" | "mine" | "seed";
+  sort?: "relevance" | "newest" | "helpful" | "recently_helpful";
+  limit?: number;
+  offset?: number;
+}
+export interface CafeFacets {
+  totals: { entries: number; community: number; mine: number; seed: number; this_week: number };
+  industries: Array<{ industry: string; count: number }>;
+  rooms: Array<{ name: string; industry: string; count: number }>;
+  tags: Array<{ tag: string; count: number }>;
+}
+
+function query(params: object): string {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "" && v !== null) qs.set(k, String(v));
+  const s = qs.toString();
+  return s ? `?${s}` : "";
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -128,5 +174,7 @@ export const api = {
   reject: (id: string) => req("POST", `/contributions/${id}/reject`),
   createEntry: (room: string, fields: EntryFields) => req<{ entry_id: string }>("POST", "/entries", { room, ...fields }),
   removeEntry: (id: string) => req("POST", `/entries/${id}/remove`),
+  cafe: (p: CafeParams) => req<{ total: number; entries: CafeEntry[] }>("GET", `/cafe${query(p)}`),
+  cafeFacets: () => req<CafeFacets>("GET", "/cafe/facets"),
   archive: (q: string) => req<ArchiveEntry[]>("GET", `/archive${q ? `?q=${encodeURIComponent(q)}` : ""}`),
 };

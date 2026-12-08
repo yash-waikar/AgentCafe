@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Agent, Connection, Consult, Owner, Room, ToolCall } from "./api";
 import { api, ApiError } from "./api";
-import { ArchiveBrowser, ReviewQueue } from "./Archive";
+import { ReviewQueue } from "./Archive";
+import { Cafe } from "./Cafe";
 
 export function App() {
   const [owner, setOwner] = useState<Owner | null | undefined>(undefined);
@@ -26,10 +27,19 @@ export function App() {
   );
 }
 
-type Tab = "agents" | "review" | "archive";
+type Tab = "cafe" | "agents" | "review";
+
+const initialTab = (): Tab => {
+  const t = location.hash.slice(1).split("?")[0];
+  return t === "agents" || t === "review" ? t : "cafe";
+};
 
 function Tabs() {
-  const [tab, setTab] = useState<Tab>("agents");
+  const [tab, setTabState] = useState<Tab>(initialTab);
+  const setTab = (t: Tab) => {
+    if (t !== "cafe") history.replaceState(null, "", `#${t}`);
+    setTabState(t);
+  };
   const [pending, setPending] = useState(0);
   const [rooms, setRooms] = useState<Room[]>([]);
 
@@ -41,19 +51,19 @@ function Tabs() {
   return (
     <>
       <nav className="tabs">
+        <button className={tab === "cafe" ? "active" : ""} onClick={() => setTab("cafe")}>
+          Cafe
+        </button>
         <button className={tab === "agents" ? "active" : ""} onClick={() => setTab("agents")}>
           Agents
         </button>
         <button className={tab === "review" ? "active" : ""} onClick={() => setTab("review")}>
           Review queue{pending > 0 && <span className="count">{pending}</span>}
         </button>
-        <button className={tab === "archive" ? "active" : ""} onClick={() => setTab("archive")}>
-          Archive
-        </button>
       </nav>
       {tab === "agents" && <Agents />}
       {tab === "review" && <ReviewQueue onCountChange={setPending} />}
-      {tab === "archive" && <ArchiveBrowser rooms={rooms} />}
+      {tab === "cafe" && <Cafe rooms={rooms} pending={pending} onReview={() => setTab("review")} />}
     </>
   );
 }

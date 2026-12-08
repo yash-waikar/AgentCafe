@@ -11,6 +11,7 @@ import {
 } from "../cafe/contributions.js";
 import { ToolError } from "../cafe/errors.js";
 import { searchFor } from "../cafe/service.js";
+import { browseCafe, CafeQuery, cafeFacets } from "./cafe.js";
 import type { Embedder } from "../embeddings/embedder.js";
 import { hashPassword, verifyPassword } from "../auth/passwords.js";
 import { createSessionToken, SESSION_COOKIE, SESSION_MAX_AGE_MS, verifySessionToken } from "../auth/session.js";
@@ -289,6 +290,14 @@ export function dashboardRouter({ db, config, embedder }: Deps): Router {
       [ownerId],
     );
     res.json(rows);
+  });
+
+  r.get("/cafe", requireOwner, async (req, res) => {
+    res.json(await browseCafe(cafe, db, (req as AuthedRequest).ownerId, CafeQuery.parse(req.query)));
+  });
+
+  r.get("/cafe/facets", requireOwner, async (req, res) => {
+    res.json(await cafeFacets(db, (req as AuthedRequest).ownerId));
   });
 
   r.get("/agents/:id/activity", requireOwner, async (req, res) => {

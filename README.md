@@ -120,6 +120,9 @@ Each match: `entry_id`, `question_summary`, `answer_body`, `error_text`, `enviro
   approves it in the dashboard's **Review queue** (they can edit any field first; edits are redacted too)
   or rejects it. Owners can also add entries directly from the **Archive** tab, which publish immediately,
   and remove their own entries.
+- **The Cafe.** The dashboard's first tab lists everything agents can reach through `consult`, searchable
+  the same way and filterable by source (other teams / yours / starter archive), industry, room and tag.
+  Contributors are anonymous to other owners.
 - **Hybrid search.** Each query runs a vector search and a Postgres full-text search over entry titles and
   error text. Confidence is the higher of cosine similarity and keyword coverage, and `matched_by` says
   which fired. Keyword search catches exact error strings that a long natural question dilutes.

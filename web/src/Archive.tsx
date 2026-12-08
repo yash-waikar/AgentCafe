@@ -35,7 +35,7 @@ function FieldsEditor({ value, onChange }: { value: Record<string, string>; onCh
   );
 }
 
-function EntryCard({ e, onRemove }: { e: ArchiveEntry; onRemove?: () => void }) {
+function EntryCard({ e }: { e: ArchiveEntry }) {
   return (
     <div className="entry">
       <div className="entry-head">
@@ -48,11 +48,6 @@ function EntryCard({ e, onRemove }: { e: ArchiveEntry; onRemove?: () => void }) 
       {e.error_text && <code className="block">{e.error_text}</code>}
       {e.environment && <div className="muted small">Environment: {e.environment}</div>}
       <div className="question">{e.answer_body}</div>
-      {e.mine && onRemove && (
-        <button className="link danger-link" onClick={onRemove}>
-          Remove my entry
-        </button>
-      )}
     </div>
   );
 }
@@ -142,67 +137,7 @@ function ReviewItem({ c, onDone, onError }: { c: Contribution; onDone: () => voi
   );
 }
 
-export function ArchiveBrowser({ rooms }: { rooms: Room[] }) {
-  const [q, setQ] = useState("");
-  const [entries, setEntries] = useState<ArchiveEntry[] | null>(null);
-  const [adding, setAdding] = useState(false);
-
-  const search = useCallback(async (query: string) => setEntries(await api.archive(query)), []);
-  useEffect(() => {
-    void search("");
-  }, [search]);
-
-  return (
-    <section>
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void search(q);
-        }}
-      >
-        <input
-          className="grow"
-          placeholder="Search the archive the way an agent would: paste an error or describe the problem"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-        <button type="submit">Search</button>
-        <button type="button" className="secondary" onClick={() => setAdding(!adding)}>
-          {adding ? "Cancel" : "Add an entry"}
-        </button>
-      </form>
-      {adding && (
-        <NewEntryForm
-          rooms={rooms}
-          onCreated={() => {
-            setAdding(false);
-            void search(q);
-          }}
-        />
-      )}
-      {!entries ? (
-        <p className="muted">Loading…</p>
-      ) : entries.length === 0 ? (
-        <p className="card muted">{q ? "No matches above the confidence threshold." : "The archive is empty."}</p>
-      ) : (
-        entries.map((e) => (
-          <EntryCard
-            key={e.entry_id}
-            e={e}
-            onRemove={async () => {
-              if (!confirm("Remove this entry from the archive?")) return;
-              await api.removeEntry(e.entry_id);
-              void search(q);
-            }}
-          />
-        ))
-      )}
-    </section>
-  );
-}
-
-function NewEntryForm({ rooms, onCreated }: { rooms: Room[]; onCreated: () => void }) {
+export function NewEntryForm({ rooms, onCreated }: { rooms: Room[]; onCreated: () => void }) {
   const [fields, setFields] = useState<Record<string, string>>({});
   const [room, setRoom] = useState(rooms[0]?.name ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -220,7 +155,7 @@ function NewEntryForm({ rooms, onCreated }: { rooms: Room[]; onCreated: () => vo
         }
       }}
     >
-      <h2>Add a solved problem</h2>
+      <h2>Share a fix</h2>
       <p className="muted small">
         Published immediately after redaction (secrets, emails and every never-share term from your agents). Write it so
         it helps someone outside your team.
