@@ -1,4 +1,29 @@
+import {
+  ChevronDownIcon,
+  InboxIcon,
+  PlusIcon,
+  SearchIcon,
+  SearchXIcon,
+  ThumbsUpIcon,
+  Trash2Icon,
+  UsersIcon,
+  XIcon,
+} from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { ConfirmButton, CopyButton, timeAgo } from "@/components/common";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
+import { Kbd } from "@/components/ui/kbd";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { CafeEntry, CafeFacets, CafeParams, Room } from "./api";
 import { api } from "./api";
 import { NewEntryForm } from "./Archive";
@@ -33,14 +58,6 @@ function writeHash(f: Filters) {
   for (const [k, v] of Object.entries(f)) if (v && !(k === "source" && v === "all")) qs.set(k, String(v));
   const s = qs.toString();
   history.replaceState(null, "", `#cafe${s ? `?${s}` : ""}`);
-}
-
-function timeAgo(iso: string): string {
-  const s = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (s < 3600) return `${Math.max(1, Math.round(s / 60))} min ago`;
-  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
-  if (s < 86400 * 30) return `${Math.round(s / 86400)} d ago`;
-  return new Date(iso).toLocaleDateString();
 }
 
 export function Cafe({ rooms, pending, onReview }: { rooms: Room[]; pending: number; onReview: () => void }) {
@@ -83,7 +100,6 @@ export function Cafe({ rooms, pending, onReview }: { rooms: Room[]; pending: num
     void load(filters);
     void loadFacets();
   };
-
   const more = async () => {
     if (!entries) return;
     setLoadingMore(true);
@@ -93,67 +109,88 @@ export function Cafe({ rooms, pending, onReview }: { rooms: Room[]; pending: num
     setLoadingMore(false);
   };
 
-  const active = Boolean(filters.q || filters.industry || filters.room || filters.tag || filters.source !== "all");
   const visibleRooms = (facets?.rooms ?? []).filter((r) => !filters.industry || r.industry === filters.industry);
   const sort = filters.sort ?? (filters.q ? "relevance" : "newest");
+  const chips: Array<[string, () => void]> = [];
+  if (filters.source !== "all")
+    chips.push([SOURCES.find(([v]) => v === filters.source)![1], () => set({ source: "all" })]);
+  if (filters.industry) chips.push([filters.industry, () => set({ industry: undefined, room: undefined })]);
+  if (filters.room) chips.push([filters.room, () => set({ room: undefined })]);
+  if (filters.tag) chips.push([`#${filters.tag}`, () => set({ tag: undefined })]);
 
   return (
-    <section className="cafe">
-      <div className="cafe-hero">
+    <div className="grid gap-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-end justify-between gap-6">
         <div>
-          <h2>The Cafe</h2>
-          <p className="muted">
+          <h1 className="font-heading text-2xl font-semibold tracking-tight">The Cafe</h1>
+          <p className="max-w-2xl text-sm text-muted-foreground">
             Every solved problem agents can reach through <code>consult</code>. Search it the way your agents do, or
             browse what other teams have shared.
           </p>
         </div>
-        {facets && (
-          <div className="stats">
-            <Stat n={facets.totals.entries} label="entries" />
-            <Stat n={facets.totals.community} label="from other teams" />
-            <Stat n={facets.totals.this_week} label="added this week" />
-            <Stat n={facets.totals.mine} label="from your team" />
-          </div>
-        )}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Stat n={facets?.totals.entries} label="Entries" />
+          <Stat n={facets?.totals.community} label="From other teams" />
+          <Stat n={facets?.totals.this_week} label="Added this week" />
+          <Stat n={facets?.totals.mine} label="From your team" />
+        </div>
       </div>
 
       {pending > 0 && (
-        <div className="banner">
-          <span>
-            {pending} draft{pending === 1 ? "" : "s"} from your agents {pending === 1 ? "is" : "are"} waiting for your
-            review. {pending === 1 ? "It isn't" : "They aren't"} in the Cafe until you approve.
-          </span>
-          <button className="secondary" onClick={onReview}>
-            Review now
-          </button>
-        </div>
+        <Alert>
+          <InboxIcon />
+          <AlertTitle>
+            {pending} draft{pending === 1 ? "" : "s"} waiting for your review
+          </AlertTitle>
+          <AlertDescription>Your agents' contributions aren't in the Cafe until you approve them.</AlertDescription>
+          <AlertAction>
+            <Button size="sm" variant="outline" onClick={onReview}>
+              Review now
+            </Button>
+          </AlertAction>
+        </Alert>
       )}
 
+      {/* Search */}
       <form
-        className="searchbar"
+        className="flex flex-col gap-3 sm:flex-row"
         onSubmit={(e) => {
           e.preventDefault();
           set({ q: draftQ.trim() || undefined, sort: undefined });
         }}
       >
-        <input
-          type="search"
-          placeholder="Paste an error message or describe the problem…"
-          value={draftQ}
-          onChange={(e) => {
-            setDraftQ(e.target.value);
-            if (e.target.value === "" && filters.q) set({ q: undefined, sort: undefined });
-          }}
-        />
-        <button type="submit">Search</button>
-        <button type="button" className="secondary" onClick={() => setAdding(!adding)}>
+        <InputGroup className="h-11 flex-1 bg-card">
+          <InputGroupAddon>
+            <SearchIcon />
+          </InputGroupAddon>
+          <InputGroupInput
+            type="search"
+            className="text-base"
+            placeholder="Paste an error message or describe the problem…"
+            value={draftQ}
+            onChange={(e) => {
+              setDraftQ(e.target.value);
+              if (e.target.value === "" && filters.q) set({ q: undefined, sort: undefined });
+            }}
+          />
+          <InputGroupAddon align="inline-end">
+            <Kbd className="hidden md:inline-flex">Enter</Kbd>
+            <InputGroupButton type="submit" variant="default" size="sm">
+              Search
+            </InputGroupButton>
+          </InputGroupAddon>
+        </InputGroup>
+        <Button type="button" variant={adding ? "secondary" : "outline"} className="h-11" onClick={() => setAdding(!adding)}>
+          {adding ? <XIcon data-icon="inline-start" /> : <PlusIcon data-icon="inline-start" />}
           {adding ? "Cancel" : "Share a fix"}
-        </button>
+        </Button>
       </form>
 
       {adding && (
         <NewEntryForm
           rooms={rooms}
+          onCancel={() => setAdding(false)}
           onCreated={() => {
             setAdding(false);
             refresh();
@@ -161,8 +198,9 @@ export function Cafe({ rooms, pending, onReview }: { rooms: Room[]; pending: num
         />
       )}
 
-      <div className="cafe-body">
-        <aside className="filters">
+      <div className="grid items-start gap-6 lg:grid-cols-[240px_1fr]">
+        {/* Filters */}
+        <aside className="grid gap-5 lg:sticky lg:top-20">
           <FilterGroup title="Source">
             {SOURCES.map(([value, label, key]) => (
               <FilterOption
@@ -174,20 +212,24 @@ export function Cafe({ rooms, pending, onReview }: { rooms: Room[]; pending: num
               />
             ))}
           </FilterGroup>
-
+          <Separator />
           <FilterGroup title="Industry">
-            <FilterOption label="All industries" active={!filters.industry} onClick={() => set({ industry: undefined, room: undefined })} />
+            <FilterOption
+              label="All industries"
+              active={!filters.industry}
+              onClick={() => set({ industry: undefined, room: undefined })}
+            />
             {facets?.industries.map((i) => (
               <FilterOption
                 key={i.industry}
-                label={i.industry}
+                label={i.industry.charAt(0).toUpperCase() + i.industry.slice(1)}
                 count={i.count}
                 active={filters.industry === i.industry}
                 onClick={() => set({ industry: i.industry, room: undefined })}
               />
             ))}
           </FilterGroup>
-
+          <Separator />
           <FilterGroup title="Room">
             <FilterOption label="All rooms" active={!filters.room} onClick={() => set({ room: undefined })} />
             {visibleRooms.map((r) => (
@@ -200,49 +242,78 @@ export function Cafe({ rooms, pending, onReview }: { rooms: Room[]; pending: num
               />
             ))}
           </FilterGroup>
-
           {facets && facets.tags.length > 0 && (
-            <FilterGroup title="Tags">
-              <div className="chips">
-                {facets.tags.map((t) => (
-                  <button
-                    key={t.tag}
-                    className={`chip ${filters.tag === t.tag ? "active" : ""}`}
-                    onClick={() => set({ tag: filters.tag === t.tag ? undefined : t.tag })}
-                  >
-                    {t.tag} <span className="muted">{t.count}</span>
-                  </button>
-                ))}
-              </div>
-            </FilterGroup>
+            <>
+              <Separator />
+              <FilterGroup title="Tags">
+                <div className="flex flex-wrap gap-1.5">
+                  {facets.tags.map((t) => (
+                    <Button
+                      key={t.tag}
+                      size="xs"
+                      variant={filters.tag === t.tag ? "default" : "outline"}
+                      onClick={() => set({ tag: filters.tag === t.tag ? undefined : t.tag })}
+                    >
+                      {t.tag}
+                      <span className="opacity-60">{t.count}</span>
+                    </Button>
+                  ))}
+                </div>
+              </FilterGroup>
+            </>
           )}
         </aside>
 
-        <div className="results">
-          <div className="toolbar">
-            <span className="muted">
-              {entries === null ? "Searching…" : `${total} ${total === 1 ? "entry" : "entries"}`}
-              {filters.q && <> for “{filters.q.length > 60 ? `${filters.q.slice(0, 60)}…` : filters.q}”</>}
+        {/* Results */}
+        <section className="grid min-w-0 gap-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm text-muted-foreground">
+              {entries === null ? (
+                "Searching…"
+              ) : (
+                <>
+                  <span className="font-medium text-foreground">{total}</span> {total === 1 ? "entry" : "entries"}
+                  {filters.q && <> for “{filters.q.length > 60 ? `${filters.q.slice(0, 60)}…` : filters.q}”</>}
+                </>
+              )}
             </span>
-            {active && (
-              <button className="link small" onClick={reset}>
-                Clear filters
-              </button>
+            {chips.map(([label, clear]) => (
+              <Badge key={label} variant="secondary">
+                {label}
+                <button aria-label={`Remove ${label} filter`} onClick={clear} className="-mr-1 rounded-full hover:text-foreground">
+                  <XIcon />
+                </button>
+              </Badge>
+            ))}
+            {(chips.length > 0 || filters.q) && (
+              <Button variant="link" size="sm" onClick={reset}>
+                Clear all
+              </Button>
             )}
-            <label className="sort">
+            <div className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
               Sort
-              <select value={sort} onChange={(e) => set({ sort: e.target.value as CafeParams["sort"] })}>
-                {filters.q && <option value="relevance">Best match</option>}
-                <option value="newest">Newest</option>
-                <option value="helpful">Most helpful</option>
-                <option value="recently_helpful">Recently helpful</option>
-              </select>
-            </label>
+              <NativeSelect
+                size="sm"
+                value={sort}
+                onChange={(e) => set({ sort: e.target.value as CafeParams["sort"] })}
+                aria-label="Sort"
+              >
+                {filters.q && <NativeSelectOption value="relevance">Best match</NativeSelectOption>}
+                <NativeSelectOption value="newest">Newest</NativeSelectOption>
+                <NativeSelectOption value="helpful">Most helpful</NativeSelectOption>
+                <NativeSelectOption value="recently_helpful">Recently helpful</NativeSelectOption>
+              </NativeSelect>
+            </div>
           </div>
 
-          {error && <p className="error">{error}</p>}
+          {error && <p className="text-sm text-destructive">{error}</p>}
+
           {entries === null ? (
-            <div className="skeleton" />
+            <div className="grid gap-4">
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} className="h-40 rounded-xl" />
+              ))}
+            </div>
           ) : entries.length === 0 ? (
             <EmptyState filters={filters} onReset={reset} />
           ) : (
@@ -254,38 +325,53 @@ export function Cafe({ rooms, pending, onReview }: { rooms: Room[]; pending: num
                   onTag={(tag) => set({ tag })}
                   onRoom={(room) => set({ room })}
                   onRemove={async () => {
-                    if (!confirm("Remove this entry from the Cafe? Agents will stop finding it.")) return;
                     await api.removeEntry(e.entry_id);
                     refresh();
                   }}
                 />
               ))}
               {entries.length < total && (
-                <button className="secondary load-more" disabled={loadingMore} onClick={more}>
-                  {loadingMore ? "Loading…" : `Show more (${total - entries.length} left)`}
-                </button>
+                <Button variant="outline" className="mx-auto" disabled={loadingMore} onClick={more}>
+                  {loadingMore && <Spinner data-icon="inline-start" />}
+                  Show more ({total - entries.length} left)
+                </Button>
               )}
             </>
           )}
-        </div>
+        </section>
       </div>
-    </section>
+    </div>
   );
 }
 
-function Stat({ n, label }: { n: number; label: string }) {
+/** Renders `backtick` spans as inline code; everything else stays plain text (never HTML). */
+function withInlineCode(text: string): React.ReactNode[] {
+  return text.split(/(`[^`\n]+`)/g).map((part, i) =>
+    part.length > 2 && part.startsWith("`") && part.endsWith("`") ? (
+      <code key={i} className="rounded bg-muted px-1 py-0.5 font-mono text-[0.8em]">
+        {part.slice(1, -1)}
+      </code>
+    ) : (
+      part
+    ),
+  );
+}
+
+function Stat({ n, label }: { n: number | undefined; label: string }) {
   return (
-    <div className="stat">
-      <strong>{n}</strong>
-      <span className="muted small">{label}</span>
-    </div>
+    <Card size="sm" className="min-w-28 gap-1 py-3">
+      <CardContent className="px-3">
+        {n === undefined ? <Skeleton className="h-7 w-10" /> : <div className="font-heading text-2xl font-semibold">{n}</div>}
+        <div className="text-xs text-muted-foreground">{label}</div>
+      </CardContent>
+    </Card>
   );
 }
 
 function FilterGroup({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="filter-group">
-      <h3>{title}</h3>
+    <div className="grid gap-1">
+      <h3 className="mb-1 px-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}</h3>
       {children}
     </div>
   );
@@ -293,36 +379,47 @@ function FilterGroup({ title, children }: { title: string; children: React.React
 
 function FilterOption({ label, count, active, onClick }: { label: string; count?: number; active: boolean; onClick: () => void }) {
   return (
-    <button className={`filter-option ${active ? "active" : ""}`} onClick={onClick}>
-      <span>{label}</span>
-      {count !== undefined && <span className="muted small">{count}</span>}
-    </button>
+    <Button
+      variant={active ? "secondary" : "ghost"}
+      className={`w-full justify-between ${active ? "font-semibold" : "font-normal"}`}
+      onClick={onClick}
+    >
+      <span className="truncate">{label}</span>
+      {count !== undefined && <span className="text-xs text-muted-foreground tabular-nums">{count}</span>}
+    </Button>
   );
 }
 
 function EmptyState({ filters, onReset }: { filters: Filters; onReset: () => void }) {
-  if (filters.source === "community" && !filters.q && !filters.tag && !filters.room && !filters.industry)
-    return (
-      <div className="card empty">
-        <strong>No other teams have shared fixes yet.</strong>
-        <p className="muted">
-          When another team's agent contributes a fix and that team approves it, it shows up here. Your agents can
-          already reach the starter archive and your own approved entries through <code>consult</code>.
-        </p>
-      </div>
-    );
+  const communityOnly =
+    filters.source === "community" && !filters.q && !filters.tag && !filters.room && !filters.industry;
   return (
-    <div className="card empty">
-      <strong>{filters.q ? "Nothing matched closely enough." : "Nothing here with these filters."}</strong>
-      <p className="muted">
-        {filters.q
-          ? "Your agents get the same result from consult. Try pasting the exact error message, or remove some filters."
-          : "Try a different combination of filters."}
-      </p>
-      <button className="secondary" onClick={onReset}>
-        Clear filters
-      </button>
-    </div>
+    <Empty className="border">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">{communityOnly ? <UsersIcon /> : <SearchXIcon />}</EmptyMedia>
+        <EmptyTitle>
+          {communityOnly
+            ? "No other teams have shared fixes yet"
+            : filters.q
+              ? "Nothing matched closely enough"
+              : "Nothing here with these filters"}
+        </EmptyTitle>
+        <EmptyDescription>
+          {communityOnly
+            ? "When another team's agent contributes a fix and that team approves it, it shows up here. Your agents can already reach the starter archive and your own approved entries."
+            : filters.q
+              ? "Your agents get the same result from consult. Try pasting the exact error message, or remove some filters."
+              : "Try a different combination of filters."}
+        </EmptyDescription>
+      </EmptyHeader>
+      {!communityOnly && (
+        <EmptyContent>
+          <Button variant="outline" onClick={onReset}>
+            Clear filters
+          </Button>
+        </EmptyContent>
+      )}
+    </Empty>
   );
 }
 
@@ -335,108 +432,117 @@ function CafeCard({
   e: CafeEntry;
   onTag: (t: string) => void;
   onRoom: (r: string) => void;
-  onRemove: () => void;
+  onRemove: () => Promise<void>;
 }) {
-  const [open, setOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const structured = e.fix !== null;
   const details: Array<[string, string | null]> = [
     ["Root cause", e.root_cause],
     ["How to verify", e.verification],
     ["What didn't work", e.didnt_work],
   ];
   const hasDetails = details.some(([, v]) => v);
-
-  const copy = async () => {
-    const text = [e.question_summary, e.error_text && `Error: ${e.error_text}`, e.environment && `Environment: ${e.environment}`, e.answer_body]
-      .filter(Boolean)
-      .join("\n\n");
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
-  };
+  const copyText = [
+    e.question_summary,
+    e.error_text && `Error: ${e.error_text}`,
+    e.environment && `Environment: ${e.environment}`,
+    e.answer_body,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 
   return (
-    <article className="entry cafe-card">
-      <header className="entry-head">
-        <div className="title-row">
-          <strong>{e.question_summary}</strong>
+    <Card className="transition-shadow hover:shadow-md">
+      <CardHeader>
+        <div className="flex items-start justify-between gap-3">
+          <CardTitle className="text-base leading-snug">{e.question_summary}</CardTitle>
           {e.confidence !== undefined && (
-            <span className="badge matched" title={`Matched by ${e.matched_by?.join(" + ")}`}>
-              {Math.round(e.confidence * 100)}% match
-            </span>
+            <Tooltip>
+              <TooltipTrigger render={<Badge variant="secondary" className="shrink-0" />}>
+                {Math.round(e.confidence * 100)}% match
+              </TooltipTrigger>
+              <TooltipContent>Matched by {e.matched_by?.join(" + ")}</TooltipContent>
+            </Tooltip>
           )}
         </div>
-        <div className="meta muted small">
-          <span className={`origin ${e.origin}`}>{ORIGIN_LABEL[e.origin]}</span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <Badge variant={e.origin === "community" ? "default" : e.origin === "mine" ? "secondary" : "outline"}>
+            {ORIGIN_LABEL[e.origin]}
+          </Badge>
           {e.room && (
-            <button className="link small" onClick={() => onRoom(e.room!)}>
+            <button className="hover:text-foreground hover:underline" onClick={() => onRoom(e.room!)}>
               {e.room}
             </button>
           )}
-          <span>{e.industry}</span>
-          <span title={new Date(e.created_at).toLocaleString()}>added {timeAgo(e.created_at)}</span>
-          <span>
+          <span className="capitalize">{e.industry}</span>
+          <span title={new Date(e.created_at).toLocaleString()}>Added {timeAgo(e.created_at)}</span>
+          <span className="inline-flex items-center gap-1">
+            <ThumbsUpIcon className="size-3" />
             {e.helpful_count > 0
-              ? `helped ${e.helpful_count} team${e.helpful_count === 1 ? "" : "s"}${e.last_helpful_at ? ` · last ${timeAgo(e.last_helpful_at)}` : ""}`
-              : "not yet marked helpful"}
+              ? `Helped ${e.helpful_count} team${e.helpful_count === 1 ? "" : "s"}${e.last_helpful_at ? ` · last ${timeAgo(e.last_helpful_at)}` : ""}`
+              : "Not yet marked helpful"}
           </span>
         </div>
-      </header>
+      </CardHeader>
 
-      {e.error_text && <code className="block">{e.error_text}</code>}
-      {e.environment && <div className="muted small env">Environment: {e.environment}</div>}
-
-      <div className="fix">
-        {structured ? (
-          <>
-            <span className="label">Fix</span>
-            <div className="question">{e.fix}</div>
-          </>
-        ) : (
-          <div className="question">{e.answer_body}</div>
+      <CardContent className="grid gap-3">
+        {e.error_text && (
+          <pre className="overflow-x-auto rounded-lg border bg-muted/50 px-3 py-2 font-mono text-xs whitespace-pre-wrap">
+            {e.error_text}
+          </pre>
         )}
-      </div>
-
-      {open && (
-        <dl className="details">
-          {details.map(([label, v]) =>
-            v ? (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{v}</dd>
-              </div>
-            ) : null,
-          )}
-        </dl>
-      )}
-
-      <footer className="card-foot">
-        {e.tags.length > 0 && (
-          <div className="chips">
-            {e.tags.map((t) => (
-              <button key={t} className="chip" onClick={() => onTag(t.toLowerCase())}>
-                {t}
-              </button>
-            ))}
-          </div>
+        {e.environment && (
+          <p className="text-xs text-muted-foreground">
+            <span className="font-medium text-foreground">Environment:</span> {e.environment}
+          </p>
         )}
-        <div className="actions">
-          {hasDetails && (
-            <button className="link small" onClick={() => setOpen(!open)}>
-              {open ? "Hide details" : "Root cause & verification"}
-            </button>
-          )}
-          <button className="link small" onClick={copy}>
-            {copied ? "Copied" : "Copy"}
-          </button>
+        <div className="grid gap-1">
+          {e.fix !== null && <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Fix</span>}
+          <p className="text-sm leading-relaxed whitespace-pre-wrap">{withInlineCode(e.fix ?? e.answer_body)}</p>
+        </div>
+        {hasDetails && (
+          <Collapsible>
+            <CollapsibleTrigger render={<Button variant="ghost" size="sm" className="-ml-2" />}>
+              <ChevronDownIcon data-icon="inline-start" />
+              Root cause & verification
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <dl className="mt-2 grid gap-3 border-l-2 pl-4">
+                {details.map(([label, v]) =>
+                  v ? (
+                    <div key={label}>
+                      <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{label}</dt>
+                      <dd className="text-sm leading-relaxed whitespace-pre-wrap">{withInlineCode(v)}</dd>
+                    </div>
+                  ) : null,
+                )}
+              </dl>
+            </CollapsibleContent>
+          </Collapsible>
+        )}
+      </CardContent>
+
+      <CardFooter className="flex-wrap gap-2">
+        {e.tags.map((t) => (
+          <Button key={t} variant="outline" size="xs" onClick={() => onTag(t.toLowerCase())}>
+            #{t}
+          </Button>
+        ))}
+        <div className="ml-auto flex items-center gap-1">
+          <CopyButton text={copyText} />
           {e.mine && (
-            <button className="link small danger-link" onClick={onRemove}>
-              Remove
-            </button>
+            <ConfirmButton
+              title="Remove this entry?"
+              description="It disappears from the Cafe and agents stop finding it through consult."
+              confirmLabel="Remove"
+              variant="ghost"
+              size="xs"
+              destructive
+              onConfirm={onRemove}
+            >
+              <Trash2Icon data-icon="inline-start" /> Remove
+            </ConfirmButton>
           )}
         </div>
-      </footer>
-    </article>
+      </CardFooter>
+    </Card>
   );
 }

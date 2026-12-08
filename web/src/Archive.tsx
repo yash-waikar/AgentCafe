@@ -1,15 +1,28 @@
+import { CheckIcon, ChevronDownIcon, InboxIcon, ShieldCheckIcon, XIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { redactionSummary, timeAgo } from "@/components/common";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
 import type { ArchiveEntry, Contribution, EntryFields, Room } from "./api";
 import { api, ApiError } from "./api";
 
-const FIELD_LABELS: Array<[keyof EntryFields, string, number]> = [
-  ["title", "Title — the problem in one line someone would search for", 1],
-  ["error_text", "Exact error message or symptom", 3],
-  ["environment", "Environment — versions and platform", 1],
-  ["root_cause", "Root cause", 3],
-  ["fix", "Fix — commands or a minimal change", 5],
-  ["verification", "How to verify it worked", 2],
-  ["didnt_work", "What did not work", 3],
+const FIELDS: Array<{ key: keyof EntryFields; label: string; hint?: string; rows: number; wide?: boolean }> = [
+  { key: "title", label: "Title", hint: "The problem in one line someone would search for.", rows: 1, wide: true },
+  { key: "error_text", label: "Exact error or symptom", rows: 3, wide: true },
+  { key: "environment", label: "Environment", hint: "Versions and platform.", rows: 1, wide: true },
+  { key: "fix", label: "Fix", hint: "Commands or a minimal change.", rows: 5, wide: true },
+  { key: "root_cause", label: "Root cause", rows: 3 },
+  { key: "verification", label: "How to verify", rows: 3 },
+  { key: "didnt_work", label: "What did not work", rows: 3, wide: true },
 ];
 
 function emptyToUndefined(f: Record<string, string>): EntryFields {
@@ -18,36 +31,46 @@ function emptyToUndefined(f: Record<string, string>): EntryFields {
   return out as unknown as EntryFields;
 }
 
-function FieldsEditor({ value, onChange }: { value: Record<string, string>; onChange: (v: Record<string, string>) => void }) {
+function FieldsEditor({
+  id,
+  value,
+  onChange,
+}: {
+  id: string;
+  value: Record<string, string>;
+  onChange: (v: Record<string, string>) => void;
+}) {
   return (
-    <>
-      {FIELD_LABELS.map(([key, label, rows]) => (
-        <label key={key}>
-          {label}
+    <div className="grid gap-4 md:grid-cols-2">
+      {FIELDS.map(({ key, label, hint, rows, wide }) => (
+        <Field key={key} className={wide ? "md:col-span-2" : ""}>
+          <FieldLabel htmlFor={`${id}-${key}`}>{label}</FieldLabel>
           {rows === 1 ? (
-            <input value={value[key] ?? ""} onChange={(e) => onChange({ ...value, [key]: e.target.value })} />
+            <Input id={`${id}-${key}`} value={value[key] ?? ""} onChange={(e) => onChange({ ...value, [key]: e.target.value })} />
           ) : (
-            <textarea rows={rows} value={value[key] ?? ""} onChange={(e) => onChange({ ...value, [key]: e.target.value })} />
+            <Textarea
+              id={`${id}-${key}`}
+              rows={rows}
+              className={key === "error_text" ? "font-mono text-xs" : ""}
+              value={value[key] ?? ""}
+              onChange={(e) => onChange({ ...value, [key]: e.target.value })}
+            />
           )}
-        </label>
+          {hint && <FieldDescription>{hint}</FieldDescription>}
+        </Field>
       ))}
-    </>
+    </div>
   );
 }
 
-function EntryCard({ e }: { e: ArchiveEntry }) {
+function SimilarEntry({ e }: { e: ArchiveEntry }) {
   return (
-    <div className="entry">
-      <div className="entry-head">
-        <strong>{e.question_summary}</strong>
-        <span className="muted small">
-          {e.source} · {e.room ?? ""} · added {e.created_at.slice(0, 10)} · helpful for {e.helpful_count} owner(s)
-          {e.confidence !== undefined && ` · confidence ${e.confidence} (${e.matched_by?.join(", ")})`}
-        </span>
+    <div className="rounded-lg border bg-muted/30 p-3 text-sm">
+      <div className="flex items-start justify-between gap-2">
+        <span className="font-medium">{e.question_summary}</span>
+        {e.confidence !== undefined && <Badge variant="outline">{Math.round(e.confidence * 100)}% match</Badge>}
       </div>
-      {e.error_text && <code className="block">{e.error_text}</code>}
-      {e.environment && <div className="muted small">Environment: {e.environment}</div>}
-      <div className="question">{e.answer_body}</div>
+      <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-muted-foreground">{e.answer_body}</p>
     </div>
   );
 }
@@ -66,113 +89,164 @@ export function ReviewQueue({ onCountChange }: { onCountChange: (n: number) => v
     void load();
   }, [load]);
 
-  if (!items) return <p className="muted">Loading…</p>;
   return (
-    <section>
-      <p className="muted">
-        Drafts your agents proposed with the <code>contribute</code> tool. They are already redacted. Nothing here is
-        searchable until you approve it; edit anything that is wrong or too specific to your work first.
-      </p>
-      {error && <p className="error">{error}</p>}
-      {items.length === 0 && <p className="card muted">No drafts waiting for review.</p>}
-      {items.map((c) => (
-        <ReviewItem
-          key={c.id}
-          c={c}
-          onDone={load}
-          onError={(m) => setError(m)}
-        />
-      ))}
-    </section>
+    <div className="grid gap-6">
+      <div>
+        <h1 className="font-heading text-2xl font-semibold tracking-tight">Review queue</h1>
+        <p className="max-w-3xl text-sm text-muted-foreground">
+          Drafts your agents proposed with the <code>contribute</code> tool. They are already redacted. Nothing here is
+          searchable until you approve it; fix anything that is wrong or too specific to your work first.
+        </p>
+      </div>
+      {error && <FieldError>{error}</FieldError>}
+      {items === null ? (
+        <Skeleton className="h-64" />
+      ) : items.length === 0 ? (
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <InboxIcon />
+            </EmptyMedia>
+            <EmptyTitle>All caught up</EmptyTitle>
+            <EmptyDescription>No drafts waiting for review.</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : (
+        items.map((c) => <ReviewItem key={c.id} c={c} onDone={load} onError={setError} />)
+      )}
+    </div>
   );
 }
 
 function ReviewItem({ c, onDone, onError }: { c: Contribution; onDone: () => void; onError: (m: string) => void }) {
   const initial: Record<string, string> = {};
-  for (const [k] of FIELD_LABELS) initial[k] = (c[k as keyof Contribution] as string | null) ?? "";
+  for (const { key } of FIELDS) initial[key] = (c[key as keyof Contribution] as string | null) ?? "";
   const [fields, setFields] = useState(initial);
+  const [busy, setBusy] = useState<"approve" | "reject" | null>(null);
+  const red = redactionSummary(c.redactions);
 
-  const approve = async () => {
-    const edits: Record<string, string> = {};
-    for (const [k] of FIELD_LABELS) if (fields[k] !== initial[k]) edits[k] = fields[k] ?? "";
+  const act = async (kind: "approve" | "reject") => {
+    setBusy(kind);
     try {
-      await api.approve(c.id, emptyToUndefined(edits));
+      if (kind === "approve") {
+        const edits: Record<string, string> = {};
+        for (const { key } of FIELDS) if (fields[key] !== initial[key]) edits[key] = fields[key] ?? "";
+        await api.approve(c.id, emptyToUndefined(edits));
+      } else {
+        await api.reject(c.id);
+      }
       onDone();
     } catch (err) {
-      onError(err instanceof ApiError ? err.message : "Could not approve.");
+      onError(err instanceof ApiError ? err.message : `Could not ${kind}.`);
+      setBusy(null);
     }
   };
 
   return (
-    <div className="card">
-      <div className="muted small">
-        From <strong>{c.agent_name ?? "dashboard"}</strong> · {new Date(c.created_at).toLocaleString()} · room {c.room ?? "—"}
-        {Object.keys(c.redactions).length > 0 &&
-          ` · redacted: ${Object.entries(c.redactions).map(([k, v]) => `${k} ×${v}`).join(", ")}`}
-      </div>
-      <FieldsEditor value={fields} onChange={setFields} />
-      {c.similar_entries && c.similar_entries.length > 0 && (
-        <details>
-          <summary className="muted">
-            {c.similar_entries.length} similar entr{c.similar_entries.length === 1 ? "y" : "ies"} already in the archive
-          </summary>
-          {c.similar_entries.map((e) => (
-            <EntryCard key={e.entry_id} e={e} />
-          ))}
-        </details>
-      )}
-      <div className="row">
-        <button onClick={approve}>Approve and publish</button>
-        <button
-          className="danger"
-          onClick={async () => {
-            await api.reject(c.id);
-            onDone();
-          }}
-        >
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">{c.title}</CardTitle>
+        <CardDescription className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span>
+            From <span className="font-medium text-foreground">{c.agent_name ?? "dashboard"}</span>
+          </span>
+          <span title={new Date(c.created_at).toLocaleString()}>{timeAgo(c.created_at)}</span>
+          {c.room && <Badge variant="outline">{c.room}</Badge>}
+          {red ? (
+            <Badge variant="secondary">
+              <ShieldCheckIcon /> Redacted: {red}
+            </Badge>
+          ) : (
+            <span>Nothing redacted</span>
+          )}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-4">
+        <FieldsEditor id={c.id} value={fields} onChange={setFields} />
+        {c.similar_entries && c.similar_entries.length > 0 && (
+          <Collapsible>
+            <CollapsibleTrigger render={<Button variant="ghost" size="sm" className="-ml-2" />}>
+              <ChevronDownIcon data-icon="inline-start" />
+              {c.similar_entries.length} similar entr{c.similar_entries.length === 1 ? "y" : "ies"} already in the Cafe
+            </CollapsibleTrigger>
+            <CollapsibleContent className="mt-2 grid gap-2">
+              {c.similar_entries.map((e) => (
+                <SimilarEntry key={e.entry_id} e={e} />
+              ))}
+            </CollapsibleContent>
+          </Collapsible>
+        )}
+      </CardContent>
+      <CardFooter className="gap-2">
+        <Button onClick={() => act("approve")} disabled={busy !== null}>
+          {busy === "approve" ? <Spinner data-icon="inline-start" /> : <CheckIcon data-icon="inline-start" />}
+          Approve and publish
+        </Button>
+        <Button variant="destructive" onClick={() => act("reject")} disabled={busy !== null}>
+          {busy === "reject" ? <Spinner data-icon="inline-start" /> : <XIcon data-icon="inline-start" />}
           Reject
-        </button>
-      </div>
-    </div>
+        </Button>
+      </CardFooter>
+    </Card>
   );
 }
 
-export function NewEntryForm({ rooms, onCreated }: { rooms: Room[]; onCreated: () => void }) {
+export function NewEntryForm({ rooms, onCreated, onCancel }: { rooms: Room[]; onCreated: () => void; onCancel: () => void }) {
   const [fields, setFields] = useState<Record<string, string>>({});
   const [room, setRoom] = useState(rooms[0]?.name ?? "");
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   return (
-    <form
-      className="card"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setError(null);
-        try {
-          await api.createEntry(room, emptyToUndefined(fields));
-          onCreated();
-        } catch (err) {
-          setError(err instanceof ApiError ? err.message : "Could not save.");
-        }
-      }}
-    >
-      <h2>Share a fix</h2>
-      <p className="muted small">
-        Published immediately after redaction (secrets, emails and every never-share term from your agents). Write it so
-        it helps someone outside your team.
-      </p>
-      <label>
-        Room
-        <select value={room} onChange={(e) => setRoom(e.target.value)}>
-          {rooms.map((r) => (
-            <option key={r.id} value={r.name}>
-              {r.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <FieldsEditor value={fields} onChange={setFields} />
-      {error && <p className="error">{error}</p>}
-      <button type="submit">Publish entry</button>
-    </form>
+    <Card>
+      <CardHeader>
+        <CardTitle>Share a fix</CardTitle>
+        <CardDescription>
+          Published immediately after redaction (secrets, emails and every never-share term from your agents). Write it
+          so it helps someone outside your team.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form
+          id="new-entry"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setError(null);
+            setBusy(true);
+            try {
+              await api.createEntry(room, emptyToUndefined(fields));
+              onCreated();
+            } catch (err) {
+              setError(err instanceof ApiError ? err.message : "Could not save.");
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <FieldGroup>
+            <Field className="max-w-xs">
+              <FieldLabel htmlFor="new-entry-room">Room</FieldLabel>
+              <NativeSelect id="new-entry-room" className="w-full" value={room} onChange={(e) => setRoom(e.target.value)}>
+                {rooms.map((r) => (
+                  <NativeSelectOption key={r.id} value={r.name}>
+                    {r.name}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </Field>
+            <FieldsEditor id="new-entry" value={fields} onChange={setFields} />
+            {error && <FieldError>{error}</FieldError>}
+          </FieldGroup>
+        </form>
+      </CardContent>
+      <CardFooter className="gap-2">
+        <Button type="submit" form="new-entry" disabled={busy}>
+          {busy && <Spinner data-icon="inline-start" />}
+          Publish
+        </Button>
+        <Button variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+      </CardFooter>
+    </Card>
   );
 }
