@@ -25,8 +25,8 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); }
-.page { max-width: 1000px; margin: 0 auto; padding: 24px 16px 64px; }
-.page.narrow { max-width: 440px; }
+.page { width: 100%; margin: 0; padding: 20px clamp(16px, 3vw, 40px) 64px; }
+.page.narrow { max-width: 440px; margin: 0 auto; }
 h1 { font-size: 1.5rem; margin: 0; }
 h2 { font-size: 1.1rem; margin: 0 0 12px; }
 h3 { font-size: 0.95rem; margin: 20px 0 8px; }
@@ -103,7 +103,7 @@ summary { cursor: pointer; }
 .banner button { padding: 4px 12px; }
 .searchbar { display: flex; gap: 8px; margin-bottom: 16px; }
 .searchbar input { flex: 1; padding: 11px 12px; font-size: 1rem; background: var(--card); }
-.cafe-body { display: grid; grid-template-columns: 210px 1fr; gap: 24px; align-items: start; }
+.cafe-body { display: grid; grid-template-columns: 240px 1fr; gap: 24px; align-items: start; }
 .filters { position: sticky; top: 12px; }
 .filter-group { margin-bottom: 18px; }
 .filter-group h3 { margin: 0 0 6px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
