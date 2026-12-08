@@ -1,11 +1,6 @@
 .env
-.venv/
 node_modules/
-__pycache__/
-*.pyc
-.next/
-.mypy_cache/
-.ruff_cache/
-.pytest_cache/
-eval/results/*.tmp
+dist/
+coverage/
 .sf/
+*.log

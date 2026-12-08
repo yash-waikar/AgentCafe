@@ -1,2 +1,5 @@
 packages:
-  - apps/web
+  - server
+  - web
+onlyBuiltDependencies:
+  - esbuild

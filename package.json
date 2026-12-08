@@ -1,0 +1,12 @@
+{
+  "name": "agent-cafe",
+  "private": true,
+  "packageManager": "pnpm@12.18.0",
+  "scripts": {
+    "dev": "pnpm --filter agent-cafe-server dev",
+    "build": "pnpm --filter agent-cafe-web build && pnpm --filter agent-cafe-server build",
+    "test": "pnpm --filter agent-cafe-server test",
+    "migrate": "pnpm --filter agent-cafe-server migrate",
+    "seed": "pnpm --filter agent-cafe-server seed"
+  }
+}

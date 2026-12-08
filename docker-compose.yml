@@ -2,35 +2,30 @@ services:
   db:
     image: pgvector/pgvector:pg16
     environment:
-      POSTGRES_USER: aishop
-      POSTGRES_PASSWORD: aishop
-      POSTGRES_DB: aishop
+      POSTGRES_USER: cafe
+      POSTGRES_PASSWORD: cafe
+      POSTGRES_DB: cafe
     ports: ["5432:5432"]
-    volumes: [pgdata:/var/lib/postgresql/data]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./server/test/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U aishop"]
-      interval: 5s
-      retries: 10
+      test: ["CMD-SHELL", "pg_isready -U cafe"]
+      interval: 3s
+      retries: 20
 
-  api:
-    build:
-      context: .
-      dockerfile: apps/api/Dockerfile
-    env_file: [.env]
+  app:
+    build: .
+    env_file:
+      - path: .env
+        required: false
     environment:
-      DATABASE_URL: postgresql+psycopg://aishop:aishop@db:5432/aishop
+      DATABASE_URL: postgres://cafe:cafe@db:5432/cafe
+      PORT: "8080"
+      SESSION_SECRET: ${SESSION_SECRET:-dev-only-session-secret-change-me}
     depends_on:
       db: { condition: service_healthy }
-    ports: ["8000:8000"]
-
-  web:
-    build:
-      context: .
-      dockerfile: apps/web/Dockerfile
-    environment:
-      NEXT_PUBLIC_API_URL: http://localhost:8000
-    depends_on: [api]
-    ports: ["3000:3000"]
+    ports: ["8080:8080"]
 
 volumes:
   pgdata:
