@@ -64,7 +64,7 @@ import type { Agent, Connection, Consult, Owner, Room, ToolCall } from "./api";
 import { api, ApiError } from "./api";
 import { ReviewQueue } from "./Archive";
 import { Cafe } from "./Cafe";
-import { Landing } from "./Landing";
+import { Landing, LANDING_ONLY } from "./Landing";
 
 export function App() {
   const [owner, setOwner] = useState<Owner | null | undefined>(undefined);
@@ -77,13 +77,14 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    if (LANDING_ONLY) return setOwner(null);
     api.me().then(setOwner, () => setOwner(null));
   }, []);
 
   return (
     <TooltipProvider>
       <Toaster>
-      {owner === null && !signIn ? (
+      {owner === null && (LANDING_ONLY || !signIn) ? (
         <Landing />
       ) : (
       <>

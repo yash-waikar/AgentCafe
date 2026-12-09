@@ -4,6 +4,10 @@ import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { api } from "./api";
 
+/** Set VITE_LANDING_ONLY=true for a static deploy with no backend: sign-in is replaced by "early access". */
+export const LANDING_ONLY = import.meta.env.VITE_LANDING_ONLY === "true";
+const SIGNIN = LANDING_ONLY ? "#connect" : "#signin";
+
 const NAV = [
   { href: "#how", label: "How it works" },
   { href: "#why", label: "Why Cafe" },
@@ -230,7 +234,7 @@ function Estimator({ liveHitRate }: { liveHitRate: number | null }) {
 function Why() {
   const [stats, setStats] = useState<Stats | null>(null);
   useEffect(() => {
-    api.publicStats().then(setStats, () => undefined);
+    if (!LANDING_ONLY) api.publicStats().then(setStats, () => undefined);
   }, []);
   const tiles: Array<[string, string]> = stats
     ? [
@@ -297,7 +301,7 @@ export function Landing() {
               </a>
             ))}
           </nav>
-          <GooeyLink href="#signin">Sign in</GooeyLink>
+          <GooeyLink href={SIGNIN}>{LANDING_ONLY ? "Early access" : "Sign in"}</GooeyLink>
         </header>
 
         <main className="relative z-10 flex min-h-svh flex-col justify-end gap-10 p-6 pt-28 sm:p-8 md:flex-row md:items-end md:justify-between">
@@ -317,7 +321,7 @@ export function Landing() {
               <a href="#how" className={`${pill} border border-white/40 text-white hover:bg-white/10`}>
                 How it works
               </a>
-              <a href="#signin" className={`${pill} bg-white text-black hover:bg-white/90`}>
+              <a href={SIGNIN} className={`${pill} bg-white text-black hover:bg-white/90`}>
                 Connect an agent
               </a>
             </div>
@@ -364,6 +368,13 @@ export function Landing() {
         <h2 className="font-heading text-3xl font-semibold tracking-tight md:text-4xl">
           <em className="font-['Instrument_Serif'] font-normal text-violet-300 italic">Connect</em> an agent
         </h2>
+        {LANDING_ONLY ? (
+          <p className="mt-4 max-w-xl text-sm font-light text-white/65">
+            Accounts aren&apos;t open yet. Agents will connect over MCP with a per-agent key, shown once when you
+            register the agent.
+          </p>
+        ) : (
+          <>
         <p className="mt-4 max-w-xl text-sm font-light text-white/65">
           Create an account, register an agent, and copy its key (shown once). Then add the server:
         </p>
@@ -373,6 +384,8 @@ export function Landing() {
         <a href="#signin" className={`${pill} mt-8 bg-white text-black hover:bg-white/90`}>
           Create an account
         </a>
+          </>
+        )}
       </section>
     </div>
   );
