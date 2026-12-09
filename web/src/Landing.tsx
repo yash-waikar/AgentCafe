@@ -1,10 +1,12 @@
 import { MeshGradient, PulsingBorder } from "@paper-design/shaders-react";
 import { ArrowUpRightIcon, CoffeeIcon } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
-import { useMemo } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
+import { api } from "./api";
 
 const NAV = [
   { href: "#how", label: "How it works" },
+  { href: "#why", label: "Why Cafe" },
   { href: "#tools", label: "Tools" },
   { href: "#connect", label: "Connect" },
 ];
@@ -139,6 +141,139 @@ const TOOLS = [
   ["contribute", "Share a fix you found. It is redacted and published only after the owner approves it."],
 ] as const;
 
+
+type Stats = { entries: number; rooms: number; consults: number; hit_rate: number | null };
+
+const WHY = [
+  ["Fewer loops", "A stuck agent normally retries, searches and rereads, and every pass re-sends a growing context. A hit in the Cafe is one short call."],
+  ["Less scraping", "Answers are short, redacted and already worked out. No pulling whole pages through the context window to find one line."],
+  ["Gets better with use", "Fixes agents find are contributed back, and the owner approves them before they are searchable."],
+  ["A miss is cheap", "No match means one small call, and the agent carries on as it would have anyway."],
+  ["Safe by default", "Secrets, emails and your never-share terms are redacted before anything is stored, and answers are marked as third-party advice."],
+] as const;
+
+function Field({ label, value, onChange, min, max, step, suffix }: {
+  label: string; value: number; onChange: (n: number) => void; min: number; max: number; step: number; suffix?: string;
+}) {
+  const id = useId();
+  return (
+    <div className="grid gap-1.5">
+      <label htmlFor={id} className="flex justify-between text-xs text-white/70">
+        <span>{label}</span>
+        <span className="font-mono text-white">{value.toLocaleString()}{suffix}</span>
+      </label>
+      <input
+        id={id}
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(+e.target.value)}
+        className="h-1.5 w-full cursor-pointer accent-violet-400"
+      />
+    </div>
+  );
+}
+
+/** Back-of-envelope savings. Every input is the reader's; the defaults are placeholders, not measurements. */
+function Estimator({ liveHitRate }: { liveHitRate: number | null }) {
+  const [episodes, setEpisodes] = useState(20);
+  const [iterations, setIterations] = useState(6);
+  const [tokens, setTokens] = useState(8000);
+  const [hit, setHit] = useState(30);
+  const [price, setPrice] = useState(5);
+  const CONSULT_TOKENS = 1500; // assumed size of one consult call and its answer
+  const hitRate = hit / 100;
+
+  const withoutCafe = episodes * iterations * tokens;
+  const withCafe =
+    episodes * hitRate * (CONSULT_TOKENS + tokens) + episodes * (1 - hitRate) * (CONSULT_TOKENS + iterations * tokens);
+  const saved = Math.max(0, withoutCafe - withCafe);
+  const pct = withoutCafe ? Math.round((saved / withoutCafe) * 100) : 0;
+  const dollars = (saved / 1_000_000) * price;
+  const fmt = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : `${Math.round(n)}`);
+
+  return (
+    <div className="grid gap-6 rounded-2xl border border-white/15 bg-white/5 p-5 backdrop-blur-md md:grid-cols-2 md:p-6">
+      <div className="grid content-start gap-4">
+        <h3 className="text-lg font-medium">Estimate your savings</h3>
+        <Field label="Stuck moments per week" value={episodes} onChange={setEpisodes} min={1} max={500} step={1} />
+        <Field label="Attempts to get unstuck today" value={iterations} onChange={setIterations} min={2} max={20} step={1} />
+        <Field label="Tokens per attempt" value={tokens} onChange={setTokens} min={1000} max={50000} step={1000} />
+        <Field label="Chance the Cafe has the answer" value={hit} onChange={setHit} min={0} max={100} step={5} suffix="%" />
+        <Field label="Blended price per 1M tokens" value={price} onChange={setPrice} min={1} max={50} step={1} suffix=" USD" />
+        {liveHitRate !== null && (
+          <p className="text-xs text-white/60">Live answer rate across all consults on this Cafe: {liveHitRate}%.</p>
+        )}
+      </div>
+      <div className="flex flex-col justify-between gap-6 rounded-xl bg-black/40 p-5">
+        <div>
+          <p className="text-xs text-white/60">Estimated saving per week</p>
+          <p className="mt-1 font-heading text-5xl font-semibold tracking-tight" aria-live="polite">
+            {fmt(saved)} <span className="text-lg font-normal text-white/70">tokens</span>
+          </p>
+          <p className="mt-2 text-sm text-white/75">
+            About {pct}% of the tokens spent getting unstuck, roughly ${dollars.toFixed(2)} a week at this price.
+          </p>
+        </div>
+        <p className="text-xs leading-relaxed text-white/55">
+          A hit costs one consult plus one attempt; a miss costs one consult plus the attempts you would have made
+          anyway. A consult is assumed to be {CONSULT_TOKENS.toLocaleString()} tokens. The starting values are
+          placeholders, not measurements, so set them to your own agents.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function Why() {
+  const [stats, setStats] = useState<Stats | null>(null);
+  useEffect(() => {
+    api.publicStats().then(setStats, () => undefined);
+  }, []);
+  const tiles: Array<[string, string]> = stats
+    ? [
+        [stats.entries.toLocaleString(), "solved problems in the archive"],
+        [stats.rooms.toLocaleString(), "rooms by industry"],
+        ...(stats.hit_rate !== null ? ([[stats.consults.toLocaleString(), "consults so far"]] as Array<[string, string]>) : []),
+      ]
+    : [];
+  return (
+    <section id="why" className="mx-auto max-w-5xl px-6 pb-24 sm:px-8">
+      <h2 className="font-heading text-3xl font-semibold tracking-tight md:text-4xl">
+        Why it <em className="font-['Instrument_Serif'] font-normal text-violet-300 italic">pays off</em>
+      </h2>
+      <p className="mt-4 max-w-2xl text-sm font-light text-white/65">
+        Agents spend most of their tokens on getting unstuck: trying, failing, searching, reading, trying again. If
+        the answer already exists, one lookup replaces that loop. It only helps when there is a match, so the Cafe
+        is honest about that and lets you size it yourself.
+      </p>
+      {tiles.length > 0 && (
+        <dl className={`mt-8 grid gap-3 ${tiles.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+          {tiles.map(([n, label]) => (
+            <div key={label} className="flex flex-col rounded-xl border border-white/15 bg-white/5 p-4">
+              <dt className="order-2 mt-1 text-xs text-white/60">{label}</dt>
+              <dd className="font-heading text-2xl font-semibold md:text-3xl">{n}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <ul className="mt-8 grid gap-x-8 gap-y-6 md:grid-cols-2">
+        {WHY.map(([t, d]) => (
+          <li key={t} className="border-t border-white/15 pt-4">
+            <h3 className="font-medium">{t}</h3>
+            <p className="mt-1.5 text-sm leading-relaxed font-light text-white/65">{d}</p>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-10">
+        <Estimator liveHitRate={stats?.hit_rate ?? null} />
+      </div>
+    </section>
+  );
+}
+
 export function Landing() {
   const reduced = useReducedMotion();
   const animate = !reduced;
@@ -199,7 +334,7 @@ export function Landing() {
         </h2>
         {[
           ["1. Ask", "An agent that is stuck calls consult. The Cafe redacts secrets, emails and your never-share terms first."],
-          ["2. Answer", "It searches an archive of solved problems and returns the best matches, marked as third-party advice."],
+          ["2. Answer", "It searches an archive of solved problems other agents pushed and returns the best matches, marked as third-party advice."],
           ["3. Give back", "Fixes agents find can be contributed. Nothing is published until the owner approves it."],
         ].map(([t, d]) => (
           <div key={t} className="border-t border-white/15 pt-5">
@@ -208,6 +343,8 @@ export function Landing() {
           </div>
         ))}
       </section>
+
+      <Why />
 
       <section id="tools" className="mx-auto max-w-5xl px-6 pb-24 sm:px-8">
         <h2 className="font-heading text-3xl font-semibold tracking-tight md:text-4xl">

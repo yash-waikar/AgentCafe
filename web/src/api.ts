@@ -160,6 +160,8 @@ export const api = {
   login: (email: string, password: string) => req<Owner>("POST", "/login", { email, password }),
   logout: () => req<{ ok: true }>("POST", "/logout"),
   rooms: () => req<Room[]>("GET", "/rooms"),
+  publicStats: () =>
+    req<{ entries: number; rooms: number; consults: number; hit_rate: number | null }>("GET", "/public/stats"),
   agents: () => req<{ connector_url: string; agents: Agent[] }>("GET", "/agents"),
   createAgent: (name: string, room: string) => req<Connection & { name: string }>("POST", "/agents", { name, room }),
   rotate: (id: string) => req<Connection>("POST", `/agents/${id}/rotate`),

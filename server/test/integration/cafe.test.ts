@@ -118,3 +118,13 @@ describe("the cafe", () => {
     expect(body.tags).toContainEqual({ tag: "helm", count: 1 });
   });
 });
+
+describe("public stats", () => {
+  it("is readable without signing in and exposes only aggregate counts", async () => {
+    const { status, body } = await new Owner(app.base).req("GET", "/public/stats");
+    expect(status).toBe(200);
+    expect(Object.keys(body).sort()).toEqual(["consults", "entries", "hit_rate", "rooms"]);
+    expect(body.entries).toBeGreaterThanOrEqual(2);
+    expect(body.hit_rate).toBeNull(); // too few consults to report a rate
+  });
+});

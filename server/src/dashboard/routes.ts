@@ -131,6 +131,19 @@ export function dashboardRouter({ db, config, embedder }: Deps): Router {
     res.json((await db.query("SELECT id, name, industry FROM rooms ORDER BY name")).rows);
   });
 
+  /** Aggregate counts for the public landing page. No auth; nothing here identifies an owner, agent or entry. */
+  r.get("/public/stats", async (_req, res) => {
+    const { rows } = await db.query(
+      `SELECT (SELECT count(*)::int FROM archive_entries WHERE removed_at IS NULL) AS entries,
+              (SELECT count(*)::int FROM rooms) AS rooms,
+              (SELECT count(*)::int FROM threads) AS consults,
+              (SELECT count(*)::int FROM threads t WHERE EXISTS (SELECT 1 FROM thread_matches tm WHERE tm.thread_id = t.id)) AS answered`,
+    );
+    const { entries, rooms, consults, answered } = rows[0];
+    // A hit rate over a handful of consults would be noise, so it is only reported from 20 consults up.
+    res.json({ entries, rooms, consults, hit_rate: consults >= 20 ? Math.round((answered / consults) * 100) : null });
+  });
+
   r.get("/agents", requireOwner, async (req, res) => {
     const { rows } = await db.query(
       `SELECT a.id, a.name, a.key_prefix, a.status, a.created_at,
