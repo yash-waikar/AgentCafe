@@ -64,10 +64,17 @@ import type { Agent, Connection, Consult, Owner, Room, ToolCall } from "./api";
 import { api, ApiError } from "./api";
 import { ReviewQueue } from "./Archive";
 import { Cafe } from "./Cafe";
+import { Landing } from "./Landing";
 
 export function App() {
   const [owner, setOwner] = useState<Owner | null | undefined>(undefined);
   useTheme();
+  const [signIn, setSignIn] = useState(location.hash === "#signin");
+  useEffect(() => {
+    const on = () => setSignIn(location.hash === "#signin");
+    addEventListener("hashchange", on);
+    return () => removeEventListener("hashchange", on);
+  }, []);
 
   useEffect(() => {
     api.me().then(setOwner, () => setOwner(null));
@@ -76,6 +83,10 @@ export function App() {
   return (
     <TooltipProvider>
       <Toaster>
+      {owner === null && !signIn ? (
+        <Landing />
+      ) : (
+      <>
       <div className="aurora" aria-hidden="true">
         <i />
         <div className="dots bg-dots" />
@@ -88,6 +99,8 @@ export function App() {
         <AuthScreen onSignedIn={setOwner} />
       ) : (
         <Shell owner={owner} onSignOut={() => api.logout().then(() => setOwner(null))} />
+      )}
+      </>
       )}
       </Toaster>
     </TooltipProvider>
@@ -280,6 +293,9 @@ function AuthScreen({ onSignedIn }: { onSignedIn: (o: Owner) => void }) {
       </section>
 
       <section className="relative flex flex-col items-center justify-center gap-6 p-6">
+        <a href="#" className="absolute top-6 left-6 text-sm text-muted-foreground hover:text-foreground">
+          ← Back
+        </a>
         <div className="absolute top-6 right-6">
           <ThemeSwitch />
         </div>
