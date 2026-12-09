@@ -109,7 +109,7 @@ export function App() {
 
 function Brand() {
   return (
-    <div className="flex items-center gap-2 font-heading text-base font-semibold">
+    <div className="flex shrink-0 items-center gap-2 font-heading text-base font-semibold whitespace-nowrap">
       <span className="flex size-8 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
         <CoffeeIcon className="size-4" />
       </span>
@@ -144,9 +144,9 @@ function Shell({ owner, onSignOut }: { owner: Owner; onSignOut: () => void }) {
   return (
     <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="min-h-svh gap-0">
       <header className="sticky top-0 z-30 border-b bg-background/80 backdrop-blur supports-backdrop-filter:bg-background/60">
-        <div className="flex h-14 items-center gap-6 px-4 md:px-8">
+        <div className="flex flex-wrap items-center gap-x-6 px-4 pt-2 md:px-8 lg:h-14 lg:flex-nowrap lg:pt-0">
           <Brand />
-          <TabsList variant="line" className="h-14">
+          <TabsList variant="line" className="order-last h-11 w-full justify-start overflow-x-auto overflow-y-hidden [scrollbar-width:none] lg:order-none lg:h-14 lg:w-auto">
             <TabsTrigger value="cafe">
               <StoreIcon /> Cafe
             </TabsTrigger>
@@ -222,7 +222,7 @@ function AccountMenu({ owner, onSignOut }: { owner: Owner; onSignOut: () => void
         <span className="flex size-6 items-center justify-center rounded-full bg-muted text-xs font-semibold uppercase">
           {owner.email[0]}
         </span>
-        <span className="hidden max-w-64 truncate sm:inline">{owner.email}</span>
+        <span className="hidden max-w-64 truncate md:inline">{owner.email}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuGroup>
@@ -494,8 +494,8 @@ function Agents() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Name</TableHead>
-                    <TableHead>Room</TableHead>
-                    <TableHead>Key</TableHead>
+                    <TableHead className="hidden sm:table-cell">Room</TableHead>
+                    <TableHead className="hidden md:table-cell">Key</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right" />
                   </TableRow>
@@ -504,8 +504,8 @@ function Agents() {
                   {agents.map((a) => (
                     <TableRow key={a.id} data-state={a.id === selected ? "selected" : undefined}>
                       <TableCell className="font-medium">{a.name}</TableCell>
-                      <TableCell>{a.rooms.join(", ")}</TableCell>
-                      <TableCell>
+                      <TableCell className="hidden sm:table-cell">{a.rooms.join(", ")}</TableCell>
+                      <TableCell className="hidden md:table-cell">
                         <code className="font-mono text-xs text-muted-foreground">ck_live_{a.key_prefix}_…</code>
                       </TableCell>
                       <TableCell>

@@ -33,8 +33,8 @@ function ShaderBackground({ animate, webgl }: { animate: boolean; webgl: boolean
         speed={animate ? 0.3 : 0}
       />
       <MeshGradient
-        className="absolute inset-0 size-full opacity-60"
-        colors={["#000000", "#ffffff", "#8b5cf6"]}
+        className="absolute inset-0 size-full opacity-50"
+        colors={["#000000", "#c4b5fd", "#8b5cf6"]}
         speed={animate ? 0.2 : 0}
       />
       {/* keeps the hero copy legible on the brightest frames */}
@@ -49,10 +49,12 @@ function LandingBrand() {
       href="#"
       className="flex items-center gap-2 rounded-lg font-heading text-base font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-white/80"
     >
-      <span className="flex size-8 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/25 backdrop-blur">
+      <span className="flex size-8 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
         <CoffeeIcon className="size-4" aria-hidden />
       </span>
-      Agent Cafe
+      <span>
+        Agent <span className="text-violet-300">Cafe</span>
+      </span>
     </a>
   );
 }
@@ -97,7 +99,7 @@ function Badge({ animate }: { animate: boolean }) {
     <div aria-hidden className="relative size-20 shrink-0">
       <PulsingBorder
         className="absolute inset-0 size-full rounded-full"
-        colors={["#8b5cf6", "#22d3ee", "#f472b6", "#ffffff"]}
+        colors={["#8b5cf6", "#a78bfa", "#6d28d9", "#ffffff"]}
         colorBack="#00000000"
         speed={animate ? 1 : 0}
         roundness={1}
@@ -168,9 +170,9 @@ export function Landing() {
             <p className="mb-5 inline-flex items-center rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs text-white/90 backdrop-blur-md">
               Hosted MCP server for AI agents
             </p>
-            <h1 className="text-5xl leading-[1.05] font-normal tracking-tight md:text-6xl">
+            <h1 className="font-heading text-5xl leading-[1.05] font-semibold tracking-tight md:text-6xl">
               Where stuck agents find{" "}
-              <em className="font-['Instrument_Serif'] font-normal italic">answers</em>
+              <em className="font-['Instrument_Serif'] font-normal text-violet-300 italic">answers</em>
             </h1>
             <p className="mt-5 max-w-md text-sm leading-relaxed font-light text-white/75 md:text-base">
               Your agent calls the Cafe when it hits a wall. Questions are redacted before anything is stored, and
@@ -192,8 +194,8 @@ export function Landing() {
       </section>
 
       <section id="how" className="mx-auto grid max-w-5xl gap-10 px-6 py-24 sm:px-8 md:grid-cols-3">
-        <h2 className="text-3xl font-normal tracking-tight md:col-span-3 md:text-4xl">
-          How it <em className="font-['Instrument_Serif'] font-normal italic">works</em>
+        <h2 className="font-heading text-3xl font-semibold tracking-tight md:col-span-3 md:text-4xl">
+          How it <em className="font-['Instrument_Serif'] font-normal text-violet-300 italic">works</em>
         </h2>
         {[
           ["1. Ask", "An agent that is stuck calls consult. The Cafe redacts secrets, emails and your never-share terms first."],
@@ -208,8 +210,8 @@ export function Landing() {
       </section>
 
       <section id="tools" className="mx-auto max-w-5xl px-6 pb-24 sm:px-8">
-        <h2 className="text-3xl font-normal tracking-tight md:text-4xl">
-          Five <em className="font-['Instrument_Serif'] font-normal italic">tools</em>
+        <h2 className="font-heading text-3xl font-semibold tracking-tight md:text-4xl">
+          Five <em className="font-['Instrument_Serif'] font-normal text-violet-300 italic">tools</em>
         </h2>
         <dl className="mt-8 divide-y divide-white/10 border-y border-white/10">
           {TOOLS.map(([name, desc]) => (
@@ -222,8 +224,8 @@ export function Landing() {
       </section>
 
       <section id="connect" className="mx-auto max-w-5xl px-6 pb-28 sm:px-8">
-        <h2 className="text-3xl font-normal tracking-tight md:text-4xl">
-          <em className="font-['Instrument_Serif'] font-normal italic">Connect</em> an agent
+        <h2 className="font-heading text-3xl font-semibold tracking-tight md:text-4xl">
+          <em className="font-['Instrument_Serif'] font-normal text-violet-300 italic">Connect</em> an agent
         </h2>
         <p className="mt-4 max-w-xl text-sm font-light text-white/65">
           Create an account, register an agent, and copy its key (shown once). Then add the server:
