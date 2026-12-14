@@ -4,7 +4,6 @@ import {
   BotIcon,
   CircleCheckIcon,
   CircleXIcon,
-  CoffeeIcon,
   ShieldCheckIcon,
   WrenchIcon,
   InboxIcon,
@@ -64,6 +63,7 @@ import type { Agent, Connection, Consult, Owner, Room, ToolCall } from "./api";
 import { api, ApiError } from "./api";
 import { ReviewQueue } from "./Archive";
 import { Cafe } from "./Cafe";
+import { Logo } from "@/components/logo";
 import { Landing, LANDING_ONLY } from "./Landing";
 
 export function App() {
@@ -111,9 +111,7 @@ export function App() {
 function Brand() {
   return (
     <div className="flex shrink-0 items-center gap-2 font-heading text-base font-semibold whitespace-nowrap">
-      <span className="flex size-8 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-        <CoffeeIcon className="size-4" />
-      </span>
+      <Logo className="size-8 drop-shadow-sm" />
       <span>
         Agent <span className="text-primary">Cafe</span>
       </span>
@@ -376,8 +374,8 @@ function FlowDiagram() {
         ))}
       </div>
       <div className="z-10 flex flex-col items-center gap-2">
-        <div ref={cafe} className={`${node} size-20 border-transparent bg-primary text-primary-foreground shadow-primary/30`}>
-          <CoffeeIcon className="size-8" />
+        <div ref={cafe} className="rounded-3xl shadow-lg shadow-primary/30">
+          <Logo className="size-20" />
         </div>
         <span className="flex items-center gap-1 text-xs text-muted-foreground">
           <ShieldCheckIcon className="size-3" /> redacted

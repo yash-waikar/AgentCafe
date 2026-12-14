@@ -1,7 +1,8 @@
 import { MeshGradient, PulsingBorder } from "@paper-design/shaders-react";
-import { ArrowUpRightIcon, CoffeeIcon } from "lucide-react";
+import { ArrowUpRightIcon } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useId, useMemo, useState } from "react";
+import { Logo } from "@/components/logo";
 import { api } from "./api";
 
 /** Set VITE_LANDING_ONLY=true for a static deploy with no backend: sign-in is replaced by "early access". */
@@ -55,9 +56,7 @@ function LandingBrand() {
       href="#"
       className="flex items-center gap-2 rounded-lg font-heading text-base font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-white/80"
     >
-      <span className="flex size-8 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-        <CoffeeIcon className="size-4" aria-hidden />
-      </span>
+      <Logo className="size-8 text-white ring-white/25" />
       <span>
         Agent <span className="text-violet-300">Cafe</span>
       </span>
