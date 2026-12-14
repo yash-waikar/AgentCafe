@@ -10,6 +10,7 @@ import type { Db } from "./db/pool.js";
 import type { Embedder } from "./embeddings/embedder.js";
 import type { Logger } from "./logging.js";
 import { errorFields } from "./logging.js";
+import { accessLog, limitByIp, RateLimiter, securityHeaders } from "./http/security.js";
 import { mcpMethodNotAllowed, mcpPostHandler } from "./mcp/route.js";
 
 export interface AppDeps {
@@ -22,11 +23,19 @@ export interface AppDeps {
 export function createApp(deps: AppDeps): express.Express {
   const app = express();
   app.disable("x-powered-by");
-  app.set("trust proxy", true);
+  app.set("trust proxy", deps.config.TRUST_PROXY);
+  app.use(securityHeaders({ https: deps.config.COOKIE_SECURE }));
+  app.use(accessLog(deps.logger));
 
-  app.get("/healthz", async (_req, res) => {
-    await deps.db.query("SELECT 1");
-    res.json({ status: "ok", embedding_model: deps.embedder.model });
+  // Liveness: the process is up. Readiness: it can reach the database.
+  app.get("/healthz", (_req, res) => void res.json({ status: "ok", embedding_model: deps.embedder.model }));
+  app.get("/readyz", async (_req, res) => {
+    try {
+      await deps.db.query("SELECT 1");
+      res.json({ status: "ready" });
+    } catch {
+      res.status(503).json({ status: "unavailable" });
+    }
   });
 
   const mcpGuards = deps.config.ALLOWED_HOSTS.length ? [hostHeaderValidation(deps.config.ALLOWED_HOSTS)] : [];
@@ -39,7 +48,7 @@ export function createApp(deps: AppDeps): express.Express {
   const webDist = deps.config.WEB_DIST ?? path.resolve(process.cwd(), "../web/dist");
   if (existsSync(webDist)) {
     app.use(express.static(webDist));
-    app.get(/^\/(?!api|mcp|healthz).*/, (_req, res) => res.sendFile(path.join(webDist, "index.html")));
+    app.get(/^\/(?!api|mcp|healthz|readyz).*/, (_req, res) => res.sendFile(path.join(webDist, "index.html")));
   }
 
   // Never echo or log error messages: body-parser errors quote the request body.

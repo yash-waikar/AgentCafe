@@ -17,6 +17,19 @@ export function defaultMigrationsDir(): string {
 
 /** Apply every *.sql file in filename order, each once, each in its own transaction. */
 export async function migrate(db: Db, dir = defaultMigrationsDir()): Promise<string[]> {
+  // One migrator at a time: several instances may boot together. The lock is held on its own
+  // connection for the whole run and released even on failure.
+  const lock = await db.connect();
+  try {
+    await lock.query("SELECT pg_advisory_lock(727274)");
+    return await applyPending(db, dir);
+  } finally {
+    await lock.query("SELECT pg_advisory_unlock(727274)").catch(() => undefined);
+    lock.release();
+  }
+}
+
+async function applyPending(db: Db, dir: string): Promise<string[]> {
   await db.query(
     "CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())",
   );

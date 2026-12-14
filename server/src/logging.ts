@@ -23,6 +23,9 @@ const ALLOWED_FIELDS = new Set([
   "error_name",
   "pg_code",
   "http_status",
+  "request_id",
+  "method",
+  "path",
 ]);
 
 export type LogFields = Record<string, string | number | boolean | null | undefined | string[]>;

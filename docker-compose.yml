@@ -20,6 +20,9 @@ services:
       - path: .env
         required: false
     environment:
+      # Local stack: plain HTTP and the offline embedder. The image itself defaults to production,
+      # which refuses those settings.
+      NODE_ENV: development
       DATABASE_URL: postgres://cafe:cafe@db:5432/cafe
       PORT: "8080"
       SESSION_SECRET: ${SESSION_SECRET:-dev-only-session-secret-change-me}

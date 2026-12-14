@@ -35,6 +35,7 @@ export async function startTestApp(env: Record<string, string> = {}): Promise<Te
     SESSION_SECRET: "integration-test-session-secret",
     PUBLIC_BASE_URL: "http://cafe.test",
     WEB_DIST: path.join(here, "no-web-dist"),
+    AUTH_ATTEMPTS_PER_15_MIN: "100000", // tests sign up and in constantly from one IP
     ...env,
   });
   const embedder = new FakeEmbedder();

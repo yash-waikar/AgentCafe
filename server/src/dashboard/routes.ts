@@ -1,4 +1,5 @@
 /** Owner-facing JSON API for the dashboard. Session cookie auth. */
+import { randomBytes } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
 import * as z from "zod";
@@ -18,6 +19,7 @@ import { createSessionToken, SESSION_COOKIE, SESSION_MAX_AGE_MS, verifySessionTo
 import type { Config } from "../config.js";
 import type { Db } from "../db/pool.js";
 import { withTransaction } from "../db/pool.js";
+import { limitByIp, RateLimiter } from "../http/security.js";
 
 interface Deps {
   db: Db;
@@ -62,6 +64,11 @@ function connection(config: Config, key: string) {
 
 export function dashboardRouter({ db, config, embedder }: Deps): Router {
   const r = Router();
+  // Sign-up/sign-in hash passwords with scrypt, which is CPU-heavy: limit attempts per client IP, and
+  // sign-ins per account so a distributed guess run against one email is slowed too.
+  const ipLimit = limitByIp(new RateLimiter(config.AUTH_ATTEMPTS_PER_15_MIN, 15 * 60_000));
+  const emailLimiter = new RateLimiter(config.AUTH_ATTEMPTS_PER_15_MIN, 15 * 60_000);
+  let dummyHash: Promise<string> | undefined;
   const cafe = { db, config, embedder };
 
   const setSession = (res: Response, ownerId: string) =>
@@ -90,7 +97,7 @@ export function dashboardRouter({ db, config, embedder }: Deps): Router {
     return rows[0]?.id ?? null;
   };
 
-  r.post("/signup", async (req, res) => {
+  r.post("/signup", ipLimit, async (req, res) => {
     const p = Credentials.safeParse(req.body);
     if (!p.success) return void res.status(400).json({ error: p.error.issues[0]?.message ?? "Invalid input." });
     const hash = await hashPassword(p.data.password);
@@ -103,15 +110,25 @@ export function dashboardRouter({ db, config, embedder }: Deps): Router {
     res.status(201).json({ id: rows[0].id, email: p.data.email });
   });
 
-  r.post("/login", async (req, res) => {
+  r.post("/login", ipLimit, async (req, res) => {
     const p = Credentials.safeParse(req.body);
     const fail = () => res.status(401).json({ error: "Wrong email or password." });
     if (!p.success) return void fail();
+    const wait = emailLimiter.take(p.data.email);
+    if (wait) {
+      res.setHeader("Retry-After", String(wait));
+      return void res.status(429).json({ error: "Too many attempts. Try again later." });
+    }
     const { rows } = await db.query<{ id: string; password_hash: string }>(
       "SELECT id, password_hash FROM owners WHERE email = $1",
       [p.data.email],
     );
-    if (!rows[0] || !(await verifyPassword(p.data.password, rows[0].password_hash))) return void fail();
+    if (!rows[0]) {
+      // Spend the same time as a real check so response time doesn't reveal which emails exist.
+      await verifyPassword(p.data.password, await (dummyHash ??= hashPassword(randomBytes(16).toString("hex"))));
+      return void fail();
+    }
+    if (!(await verifyPassword(p.data.password, rows[0].password_hash))) return void fail();
     setSession(res, rows[0].id);
     res.json({ id: rows[0].id, email: p.data.email });
   });
