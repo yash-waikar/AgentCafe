@@ -47,5 +47,12 @@ Until you do, both default to the `onrender.com` hostname.
   and the old version keeps serving.
 - **One instance.** Rate limits are counted per instance, so keep `numInstances: 1` until they use a shared store.
 - **The database is private.** Only the app can reach it. Use `ipAllowList` for temporary access from your machine.
-- **Not machine-validated here.** I could not run Render's own validation without an account, so the first Blueprint
-  apply is the real check; Render reports any field it rejects.
+- **Validated with Render's CLI** (`render blueprints validate render.yaml`, v2.43.0): the file's structure, the plan ids
+  and Postgres 16 are accepted. The only error it reports is `need_payment_info`: add a payment method to the
+  workspace (Render dashboard, Billing) before applying, because both resources are on paid plans.
+
+## Render CLI
+
+Installed with `winget install render.cli` and logged in with `render login`. Handy commands:
+`render services`, `render deploys list`, `render psql agent-cafe-db`, `render blueprints validate`.
+It is a command-line tool only; nothing in the app depends on it. A new terminal is needed for `render` to be on the PATH.
