@@ -288,7 +288,7 @@ export function Landing() {
       <section className="relative isolate min-h-svh overflow-hidden">
         <ShaderBackground animate={animate} webgl={webgl} />
 
-        <header className="absolute inset-x-6 top-6 z-10 flex items-center justify-between gap-4">
+        <header className="absolute inset-x-6 top-6 z-20 flex items-center justify-between gap-4">
           <LandingBrand />
           <nav aria-label="Primary" className="hidden items-center gap-7 md:flex">
             {NAV.map((n) => (
