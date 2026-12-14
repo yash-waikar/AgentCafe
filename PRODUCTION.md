@@ -19,8 +19,8 @@ What is in place, and what is still open before many users rely on this.
 
 ## Still to do
 
-1. **Pick and set up hosting.** A container host with 2+ instances behind HTTPS and a domain; env vars from the host's secret store.
-2. **Managed Postgres with pgvector** (Neon, Supabase, RDS): backups with point-in-time recovery. If a transaction-mode pooler is used, check that `SET hnsw.*` (per connection) still applies.
+1. **Deploy to Render** using `render.yaml` and `DEPLOY-RENDER.md` (written; not yet applied). Hosting, TLS, a private managed Postgres with pgvector and point-in-time recovery all come from that Blueprint. Run 2 or more instances only after rate limits move to a shared store.
+2. **If a transaction-mode pooler is ever added** in front of the database, set the pgvector search settings on the database instead of per connection (see `server/src/db/pool.ts`).
 3. **Real embeddings** (`EMBEDDING_PROVIDER=openai-compatible`) and a plan for the one-off cost of embedding the archive. Consult currently fails if the provider is down; a keyword-only fallback would be better.
 4. **Accounts:** email verification, password reset, OAuth on `/mcp` (needed for Claude.ai connectors, which cannot send a static Bearer key from the connector form as far as is known).
 5. **Fix the redactor mangling URLs** (deferred earlier), before wide use.

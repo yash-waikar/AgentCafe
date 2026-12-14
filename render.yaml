@@ -1,0 +1,45 @@
+# Render Blueprint: the app (Docker) and its Postgres with pgvector, in one place.
+# Plan ids and field names checked against https://render.com/docs/blueprint-spec (Dec 2026).
+# Prices (list, per month): web 1c-2g $25, database 0.5c-1g $19; see DEPLOY-RENDER.md.
+services:
+  - type: web
+    name: agent-cafe
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: 1c-2g
+    numInstances: 1
+    healthCheckPath: /healthz
+    # Migrations run once per deploy, before the new version takes traffic.
+    preDeployCommand: node dist/src/db/migrate-cli.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: agent-cafe-db
+          property: connectionString
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: RUN_MIGRATIONS
+        value: "false"
+      # ALLOWED_HOSTS and PUBLIC_BASE_URL default to this service's own onrender.com hostname.
+      # Set them explicitly when you add a custom domain.
+      - key: EMBEDDING_PROVIDER
+        value: openai-compatible
+      - key: EMBEDDING_BASE_URL
+        sync: false # asked for on first deploy, e.g. https://integrate.api.nvidia.com/v1
+      - key: EMBEDDING_MODEL
+        sync: false # must output 1024-dimension vectors
+      - key: EMBEDDING_API_KEY
+        sync: false
+      - key: EMBEDDING_SEND_INPUT_TYPE
+        value: "false" # "true" for NVIDIA retrieval models
+
+databases:
+  - name: agent-cafe-db
+    plan: 0.5c-1g
+    postgresMajorVersion: "16"
+    # Only the app can reach it (private network). Add IPs here to connect from your machine.
+    ipAllowList: []

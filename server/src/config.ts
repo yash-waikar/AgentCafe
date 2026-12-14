@@ -56,6 +56,8 @@ const schema = z.object({
   ALLOW_FAKE_EMBEDDINGS: bool("false"),
 
   WEB_DIST: z.string().optional(),
+  /** Set by Render. Used as the default public hostname when ALLOWED_HOSTS / PUBLIC_BASE_URL are not set. */
+  RENDER_EXTERNAL_HOSTNAME: z.string().optional(),
 });
 
 export type Config = z.infer<typeof schema> & { matchThreshold: number };
@@ -69,6 +71,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new Error(`Invalid configuration:\n  ${fields.join("\n  ")}`);
   }
   const c = parsed.data;
+  // On Render the service knows its own public hostname; explicit settings (e.g. a custom domain) win.
+  if (c.RENDER_EXTERNAL_HOSTNAME) {
+    if (c.ALLOWED_HOSTS.length === 0) c.ALLOWED_HOSTS = [c.RENDER_EXTERNAL_HOSTNAME];
+    if (cleaned.PUBLIC_BASE_URL === undefined) c.PUBLIC_BASE_URL = `https://${c.RENDER_EXTERNAL_HOSTNAME}`;
+  }
   if (c.EMBEDDING_PROVIDER === "openai-compatible") {
     for (const k of ["EMBEDDING_BASE_URL", "EMBEDDING_MODEL", "EMBEDDING_API_KEY"] as const) {
       if (!c[k]) throw new Error(`Invalid configuration: ${k} is required for openai-compatible`);

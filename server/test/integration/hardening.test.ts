@@ -34,6 +34,16 @@ describe("production config", () => {
     expect(() => loadConfig({ ...prod, ...override })).toThrow(re);
   });
 
+  it("derives host and public URL from Render's hostname unless set explicitly", () => {
+    const { ALLOWED_HOSTS: _h, PUBLIC_BASE_URL: _u, ...rest } = prod;
+    const c = loadConfig({ ...rest, RENDER_EXTERNAL_HOSTNAME: "agent-cafe.onrender.com" });
+    expect(c.ALLOWED_HOSTS).toEqual(["agent-cafe.onrender.com"]);
+    expect(c.PUBLIC_BASE_URL).toBe("https://agent-cafe.onrender.com");
+    const custom = loadConfig({ ...prod, RENDER_EXTERNAL_HOSTNAME: "agent-cafe.onrender.com" });
+    expect(custom.ALLOWED_HOSTS).toEqual(["cafe.example.com"]);
+    expect(custom.PUBLIC_BASE_URL).toBe("https://cafe.example.com");
+  });
+
   it("does not apply those rules outside production", () => {
     expect(() => loadConfig({ DATABASE_URL: "postgres://x/y", SESSION_SECRET: "dev-only-session-secret-change-me" })).not.toThrow();
   });

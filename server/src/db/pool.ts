@@ -10,23 +10,21 @@ export interface PoolOptions {
 }
 
 export function createPool(connectionString: string, o: PoolOptions = {}): Db {
-  const pool = new pg.Pool({
+  // Per-connection pgvector settings, sent as connection startup options: a wider HNSW search (the
+  // default caps a search at 40 rows) and iterative scans, so filtered searches (room, removed
+  // entries) still return enough rows. Note: a transaction-mode pooler such as PgBouncer rejects
+  // startup options; if one is put in front of the database, set these on the database instead
+  // (ALTER DATABASE ... SET hnsw.ef_search = 100).
+  const ef = Math.trunc(o.hnswEfSearch ?? 100);
+  return new pg.Pool({
     connectionString,
     max: o.max ?? 10,
-    statement_timeout: o.statementTimeoutMs ?? 15_000,
+    statement_timeout: (o.statementTimeoutMs ?? 15_000) || false, // 0 = no limit (migrations)
     idle_in_transaction_session_timeout: 30_000,
     connectionTimeoutMillis: 5_000,
     idleTimeoutMillis: 30_000,
+    options: `-c hnsw.ef_search=${ef} -c hnsw.iterative_scan=strict_order`,
   });
-  // Per-connection pgvector settings: a wider HNSW search (the default caps a search at 40 rows),
-  // and iterative scans so filtered searches (room, removed entries) still return enough rows.
-  pool.on("connect", (client) => {
-    const ef = Math.trunc(o.hnswEfSearch ?? 100);
-    client
-      .query(`SET hnsw.ef_search = ${ef}; SET hnsw.iterative_scan = strict_order`)
-      .catch(() => undefined);
-  });
-  return pool;
 }
 
 /** Run fn inside a transaction on a dedicated client. */
