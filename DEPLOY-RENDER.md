@@ -56,3 +56,13 @@ Until you do, both default to the `onrender.com` hostname.
 Installed with `winget install render.cli` and logged in with `render login`. Handy commands:
 `render services`, `render deploys list`, `render psql agent-cafe-db`, `render blueprints validate`.
 It is a command-line tool only; nothing in the app depends on it. A new terminal is needed for `render` to be on the PATH.
+
+## Trial without a card: `render.free.yaml`
+
+A Blueprint on Render's Free plan, for trying the deploy only (validated with `render blueprints validate render.free.yaml`).
+
+- The web service spins down after 15 minutes idle (about a minute to wake), has no persistent disk, and can be restarted at any time.
+- The free Postgres expires 30 days after creation (14-day grace, then deleted), is 1 GB, and has no backups.
+- Free web services have no `preDeployCommand`, so this file sets `RUN_MIGRATIONS=true` and the app migrates at startup under an advisory lock.
+- pgvector on the free database has not been tested yet.
+- Do not put real data in it. Use `render.yaml` for anything real.
