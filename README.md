@@ -28,7 +28,7 @@ docker compose exec app node dist/scripts/seed.js   # load seed/archive.json
 Open the dashboard at `http://localhost:8080` (or `APP_PORT`), sign up, and register an agent.
 The agent key is shown **once**, with copy buttons, the connector URL, and a ready-to-paste MCP config.
 
-Health check: `GET /healthz`.
+Health checks: `GET /healthz` (process is up, no database call) and `GET /readyz` (database reachable; 503 if not).
 
 ### Local development without Docker for the app
 
@@ -50,6 +50,14 @@ pnpm --filter agent-cafe-web dev           # dashboard on :5173, proxies /api to
 | `APP_PORT` | `8080` | Host port compose maps to the app |
 | `PUBLIC_BASE_URL` | `http://localhost:8080` | Public origin; builds the connector URL shown to owners |
 | `ALLOWED_HOSTS` | empty | Comma-separated hostnames allowed on `/mcp` (DNS-rebinding protection). Set it in production. |
+| `NODE_ENV` | `development` | `production` refuses unsafe settings at boot: fake embeddings, placeholder `SESSION_SECRET`, `COOKIE_SECURE=false`, empty `ALLOWED_HOSTS`, non-https `PUBLIC_BASE_URL`. The Docker image defaults to production. |
+| `TRUST_PROXY` | `1` | Number of reverse proxies in front of the app whose `X-Forwarded-For` is trusted (used for rate limits). |
+| `DB_POOL_MAX` | `10` | Connections per instance. Keep instances x this below the database's connection limit. |
+| `DB_STATEMENT_TIMEOUT_MS` | `15000` | Cancels any single SQL statement that runs longer. |
+| `RUN_MIGRATIONS` | `true` | Apply pending migrations on boot. Set `false` and run `pnpm migrate` as a separate step in production. |
+| `HNSW_EF_SEARCH` | `100` | pgvector search width. The pgvector default (40) caps a vector search at 40 rows. |
+| `AUTH_ATTEMPTS_PER_15_MIN` | `20` | Sign-up and sign-in attempts per client IP (and sign-ins per account) per 15 minutes. |
+| `ALLOW_FAKE_EMBEDDINGS` | `false` | Lets a staging deployment run the offline embedder under `NODE_ENV=production`. |
 | `SESSION_SECRET` | — | ≥16 chars; signs dashboard session cookies |
 | `COOKIE_SECURE` | `false` | `true` when served over HTTPS |
 | `EMBEDDING_PROVIDER` | `fake` | `fake` (offline, deterministic) or `openai-compatible` |

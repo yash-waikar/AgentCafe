@@ -18,6 +18,10 @@ ENV NODE_ENV=production \
     WEB_DIST=/app/web/dist \
     PORT=8080
 EXPOSE 8080
+# Liveness only (no database call), so a database blip doesn't restart-loop the container.
+HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||8080)+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+# Never run as root.
+USER node
 WORKDIR /app/server
-# Applies pending migrations on boot, then serves.
+# Applies pending migrations on boot (set RUN_MIGRATIONS=false to migrate as a separate step), then serves.
 CMD ["node", "dist/src/index.js"]
