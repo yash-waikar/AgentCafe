@@ -32,6 +32,12 @@ const schema = z.object({
     .default("false")
     .transform((v) => v === "true"),
 
+  /** Send dimensions=1024 so models with adjustable output size (e.g. nvidia/nemotron-3.5-embed-1b) fit vector(1024). */
+  EMBEDDING_SEND_DIMENSIONS: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
+
   /** Minimum cosine similarity for a match. Default depends on the provider. */
   MATCH_THRESHOLD: z.coerce.number().min(0).max(1).optional(),
   MAX_MATCHES: z.coerce.number().int().min(1).max(10).default(3),

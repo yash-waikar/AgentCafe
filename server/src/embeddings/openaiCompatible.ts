@@ -13,6 +13,8 @@ export interface OpenAICompatibleOptions {
   apiKey: string;
   /** NVIDIA retrieval models require input_type ("query" | "passage"); OpenAI rejects it. */
   sendInputType: boolean;
+  /** Ask the model for EMBEDDING_DIM-sized vectors (OpenAI v3 and NVIDIA nemotron-3.5 support it). */
+  sendDimensions?: boolean;
   fetchImpl?: typeof fetch;
   maxRetries?: number;
 }
@@ -40,6 +42,7 @@ export class OpenAICompatibleEmbedder implements Embedder {
     if (texts.length === 0) return [];
     const body: Record<string, unknown> = { model: this.opts.model, input: texts, encoding_format: "float" };
     if (this.opts.sendInputType) body.input_type = kind;
+    if (this.opts.sendDimensions) body.dimensions = EMBEDDING_DIM;
 
     const maxRetries = this.opts.maxRetries ?? 3;
     for (let attempt = 0; ; attempt++) {

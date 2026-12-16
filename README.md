@@ -65,6 +65,7 @@ pnpm --filter agent-cafe-web dev           # dashboard on :5173, proxies /api to
 | `EMBEDDING_MODEL` | — | Must output **1024-dim** vectors |
 | `EMBEDDING_API_KEY` | — | Provider key |
 | `EMBEDDING_SEND_INPUT_TYPE` | `false` | `true` for NVIDIA retrieval models that need `input_type` |
+| `EMBEDDING_SEND_DIMENSIONS` | `false` | `true` sends `dimensions=1024`; needed for models whose default size differs (NVIDIA nemotron-3.5-embed-1b) |
 | `MATCH_THRESHOLD` | `0.3` fake / `0.75` real | Minimum cosine similarity to return a match |
 | `KEYWORD_THRESHOLD` | `0.6` | Minimum keyword coverage (share of an entry's title/error terms present in the query, at least 3 terms) |
 | `CONTRIBUTIONS_PER_DAY` | `20` | `contribute` calls per agent per 24 hours |

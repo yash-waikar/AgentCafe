@@ -35,7 +35,11 @@ services:
       - key: EMBEDDING_API_KEY
         sync: false
       - key: EMBEDDING_SEND_INPUT_TYPE
-        value: "false" # "true" for NVIDIA retrieval models
+        value: "true" # NVIDIA retrieval models need input_type
+      - key: EMBEDDING_SEND_DIMENSIONS
+        value: "true" # nvidia/nemotron-3.5-embed-1b returns 2048 by default; ask for 1024
+      - key: MATCH_THRESHOLD
+        value: "0.45" # measured with nemotron-3.5-embed-1b: related 0.55-0.80, unrelated up to 0.30 (small sample)
 
 databases:
   - name: agent-cafe-db

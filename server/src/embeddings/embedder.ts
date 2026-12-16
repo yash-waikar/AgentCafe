@@ -21,6 +21,7 @@ export function createEmbedder(config: Config): Embedder {
     model: config.EMBEDDING_MODEL!,
     apiKey: config.EMBEDDING_API_KEY!,
     sendInputType: config.EMBEDDING_SEND_INPUT_TYPE,
+    sendDimensions: config.EMBEDDING_SEND_DIMENSIONS,
   });
 }
 
